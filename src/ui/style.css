@@ -46,7 +46,8 @@ kbd { font: 600 11px var(--mono); opacity: .55; }
 .part { cursor: grab; }
 .selected.wire { stroke-width: 5; }
 .part.selected .symbol, .part.selected .symbol * { stroke: var(--cobalto); stroke-width: 3; }
-.part.flagged .symbol, .part.flagged .symbol * { stroke: var(--erro); }
+.part.erro .symbol, .part.erro .symbol * { stroke: var(--erro); }
+.part.aviso .symbol, .part.aviso .symbol * { stroke: #a86b00; }
 .part text { font: 600 11.5px var(--mono); fill: var(--texto2); text-anchor: middle; paint-order: stroke; stroke: var(--papel); stroke-width: 4; }
 .part text.side { text-anchor: start; }
 .flow { fill: none; stroke: #e08a00; stroke-width: 4.5; stroke-linecap: round; stroke-dasharray: 0 20; animation: flow 1s linear infinite; pointer-events: none; }
@@ -66,6 +67,7 @@ kbd { font: 600 11px var(--mono); opacity: .55; }
 .axis { stroke: var(--texto2); }
 .tick { stroke: var(--linha); }
 .trace { fill: none; stroke: var(--cobalto); stroke-width: 2.5; }
+.reference { fill: none; stroke: var(--texto2); stroke-width: 1.2; stroke-dasharray: 5 4; }
 .needle { stroke: var(--tinta); stroke-dasharray: 4 4; }
 #probe { font: 600 12px var(--mono); color: var(--texto2); }
 

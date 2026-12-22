@@ -9,7 +9,12 @@ export const SYMBOL: Record<Kind, string> = {
   L: '<path d="M0 0H18a5.5 7 0 0 1 11 0a5.5 7 0 0 1 11 0a5.5 7 0 0 1 11 0a5.5 7 0 0 1 11 0H80"/>',
   D: '<path d="M0 0H30M50 0H80M50-11V11M30-11 50 0 30 11Z"/>',
   LED: '<path d="M0 0H30M50 0H80M50-11V11M30-11 50 0 30 11ZM42-13l7-8m-5 0h5v5M51-9l7-8m-5 0h5v5"/>',
+  S: '<path d="M0 0H26M54 0H80"/><circle cx="28" cy="0" r="3"/><circle cx="52" cy="0" r="3"/>',
+  AC: '<path d="M0 0H24M56 0H80"/><circle cx="40" cy="0" r="16"/><path d="M31 0c3-9 6-9 9 0s6 9 9 0"/>',
 };
+
+/** Alavanca da chave, desenhada conforme o estado. */
+export const lever = (closed: boolean) => `<path d="${closed ? "M28 0H52" : "M28 0 49-13"}"/>`;
 
 export const INFO: Record<Kind, { name: string; unit: string; value: number; key: string }> = {
   R: { name: "Resistor", unit: "Ω", value: 1000, key: "r" },
@@ -19,4 +24,6 @@ export const INFO: Record<Kind, { name: string; unit: string; value: number; key
   L: { name: "Indutor", unit: "H", value: 0.1, key: "l" },
   D: { name: "Diodo", unit: "V", value: 0.7, key: "d" },
   LED: { name: "LED", unit: "V", value: 2, key: "e" },
+  S: { name: "Chave", unit: "", value: 1, key: "k" },
+  AC: { name: "Fonte senoidal", unit: "V", value: 5, key: "a" },
 };

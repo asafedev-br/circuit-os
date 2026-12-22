@@ -8,10 +8,12 @@ Monte um circuito no navegador, veja tensões e correntes e receba um diagnósti
 
 ## O que faz
 
-- Editor em grade: resistor, fonte de tensão e de corrente, capacitor, indutor, diodo, LED, fio e terra.
+- Editor em grade: resistor, fonte de tensão e de corrente, capacitor, indutor, diodo, LED, chave, fonte senoidal, fio e terra.
 - Regime permanente em corrente contínua e resposta no tempo de circuitos RC, RL e RLC.
 - Cor do fio mostra a tensão; os pontos andando mostram o sentido e a intensidade da corrente.
 - Diagnóstico: curto, falta de terra, terminal solto, laço sem resistência, corrente sem retorno, resistor acima da potência, LED com corrente demais (com sugestão de resistor) ou invertido.
+- Fonte senoidal com picos, potência média e a entrada tracejada no gráfico: dá para ver um filtro atenuando.
+- **Copiar link** compartilha o circuito dentro do próprio endereço, sem servidor.
 - Salva no navegador, abre e grava arquivo JSON, exporta SVG.
 - Funciona com mouse, toque ou teclado.
 
@@ -22,7 +24,7 @@ Escolha um exemplo no topo ou monte do zero. Selecione a ferramenta, clique na g
 | Tecla | Ação |
 |---|---|
 | S, W, G | mover, fio, terra |
-| R, V, I, C, L, D, E | resistor, tensão, corrente, capacitor, indutor, diodo, LED (com uma peça selecionada, R gira) |
+| R, V, I, C, L, D, E, K, A | resistor, tensão, corrente, capacitor, indutor, diodo, LED, chave, senoide (com uma peça selecionada, R gira) |
 | Setas e Enter | mover o cursor e usar a ferramenta (com a bancada em foco) |
 | Delete, Ctrl+Z, Esc | apagar, desfazer, cancelar |
 
@@ -51,7 +53,8 @@ Os testes comparam o simulador com as contas feitas à mão e com as exponenciai
 ## Limites
 
 - Diodo e LED usam o modelo de Shockley ajustado para conduzir 10 mA na queda informada, não o de uma peça específica.
-- Fontes são contínuas: não há sinal alternado.
+- Com fonte senoidal, as medições vêm do sexto período simulado; circuitos muito lentos podem não ter assentado.
+- A chave fechada vale 1 miliohm.
 - A resposta no tempo parte de capacitores descarregados e indutores sem corrente.
 - A grade é fixa em 32 por 20.
 
@@ -61,7 +64,7 @@ Ainda não existem:
 
 - [ ] Leitura de sensores de um ESP32 por MQTT, com painel em tempo real
 - [ ] API, banco de dados e contas
-- [ ] Transistores e fontes alternadas
+- [ ] Transistores e gráfico de resposta em frequência
 - [ ] Editor de C/C++ para firmware
 
 ## Licença

@@ -1,10 +1,10 @@
-import { LENGTH, netlist, nextId, parseBoard, route, terminals, type Board, type Part, type Point } from "../engine/board.ts";
+import { fit, netlist, nextId, parseBoard, route, terminals, type Board, type Part, type Point } from "../engine/board.ts";
 import { analyze, type Report } from "../engine/diagnose.ts";
 import { EXAMPLES } from "../engine/examples.ts";
 import { transient, type Sample } from "../engine/solve.ts";
 import type { Kind } from "../engine/types.ts";
 import { formatValue, parseValue } from "../engine/units.ts";
-import { INFO, SYMBOL } from "./symbols.ts";
+import { INFO, SYMBOL, lever } from "./symbols.ts";
 
 const CELL = 20;
 const COLS = 32;
@@ -26,10 +26,19 @@ let cursor: Point = [16, 10];
 let showCursor = false;
 let wireStart: Point | null = null;
 let drag: { index: number; offset: Point; moved: boolean; before: string } | null = null;
-let report: Report = { findings: [], solution: null };
+let report: Report = { findings: [], solution: null, alternating: false };
 const history: string[] = [];
+let lastTap = { index: -1, at: 0 };
 
 function load(): Board {
+  const shared = location.hash.match(/^#p=(.+)$/)?.[1];
+  if (shared) {
+    try {
+      return parseBoard(decodeURIComponent(shared));
+    } catch {
+      /* link quebrado: segue com o que estava salvo */
+    }
+  }
   try {
     const saved = localStorage.getItem(KEY);
     if (saved) return parseBoard(saved);
@@ -41,6 +50,8 @@ function load(): Board {
 
 /** Aplica uma mudança no projeto, guardando o estado anterior para desfazer. */
 function change(mutate: () => void) {
+  // O link compartilhado vale até a primeira alteração.
+  if (location.hash) window.history.replaceState(null, "", location.pathname);
   history.push(JSON.stringify(board));
   if (history.length > 100) history.shift();
   mutate();
@@ -68,7 +79,7 @@ function voltageColor(v: number, max: number): string {
 
 function partMarkup(part: Part, extra = ""): string {
   const [x, y] = [part.at[0] * CELL, part.at[1] * CELL];
-  return `<g transform="translate(${x} ${y}) rotate(${part.turn * 90})" ${extra}>${SYMBOL[part.kind]}</g>`;
+  return `<g transform="translate(${x} ${y}) rotate(${part.turn * 90})" ${extra}>${SYMBOL[part.kind]}${part.kind === "S" ? lever(part.value === 1) : ""}</g>`;
 }
 
 function drawBoard() {
@@ -76,7 +87,8 @@ function drawBoard() {
   const solution = report.solution;
   const max = solution ? Math.max(...Object.values(solution.nodes).map(Math.abs)) : 0;
   const color = (p: Point) => (solution ? voltageColor(solution.nodes[net.nodeAt(p) ?? "0"] ?? 0, max) : "var(--tinta)");
-  const flagged = new Set(report.findings.flatMap((f) => f.ids));
+  const flagged = new Map<string, string>();
+  for (const f of report.findings) for (const id of f.ids) if (flagged.get(id) !== "erro") flagged.set(id, f.level);
   const out: string[] = [
     `<defs><pattern id="grid" width="${CELL}" height="${CELL}" patternUnits="userSpaceOnUse"><path d="M${CELL} 0H0V${CELL}" class="grid"/></pattern></defs>`,
     `<rect width="${COLS * CELL}" height="${ROWS * CELL}" fill="url(#grid)"/>`,
@@ -92,7 +104,7 @@ function drawBoard() {
     const [a, b] = terminals(part);
     const active = selection?.type === "part" && selection.index === i;
     const reading = solution?.parts[part.id];
-    const classes = ["part", active ? "selected" : "", flagged.has(part.id) ? "flagged" : ""].join(" ");
+    const classes = ["part", active ? "selected" : "", flagged.get(part.id) ?? ""].join(" ");
     const lit = part.kind === "LED" && reading && reading.i > 1e-4;
     const mid: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     out.push(`<g class="${classes}" data-part="${i}">`);
@@ -108,7 +120,10 @@ function drawBoard() {
     const vertical = part.turn % 2 === 1;
     const tx = mid[0] * CELL + (vertical ? 24 : 0);
     const ty = mid[1] * CELL + (vertical ? -2 : -26);
-    const value = formatValue(part.value, unit(part.kind));
+    const value =
+      part.kind === "S" ? (part.value ? "fechada" : "aberta")
+      : part.kind === "AC" ? `${formatValue(part.value, "V")} ${formatValue(part.freq ?? 60, "Hz")}`
+      : formatValue(part.value, unit(part.kind));
     out.push(
       vertical
         ? `<text x="${tx}" y="${ty}" class="side">${part.id}<tspan x="${tx}" dy="15">${value}</tspan></text>`
@@ -125,7 +140,7 @@ function drawBoard() {
   });
 
   if (tool !== "select" && tool !== "wire" && tool !== "ground" && showCursor) {
-    out.push(partMarkup({ id: "", kind: tool, at: cursor, turn, value: 0 }, `class="ghost"`));
+    out.push(partMarkup({ id: "", kind: tool, at: fit(cursor, turn, COLS, ROWS), turn, value: INFO[tool].value }, `class="ghost"`));
   }
   if (wireStart) {
     for (const w of route(wireStart, cursor)) out.push(`<path class="ghost" d="M${px(w.from)}L${px(w.to)}"/>`);
@@ -167,6 +182,7 @@ function drawPanel() {
     const r = s.parts[p.id];
     return `<tr data-row="${i}"${selection?.type === "part" && selection.index === i ? ' class="selected"' : ""}><th scope="row">${p.id}</th><td>${formatValue(r.v, "V")}</td><td>${formatValue(r.i, "A")}</td><td>${formatValue(r.p, "W")}</td></tr>`;
   });
+  $("readings-title").textContent = report.alternating ? "Medições (picos e potência média)" : "Medições em regime";
   table.innerHTML = `<thead><tr><th scope="col">Peça</th><th scope="col">Tensão</th><th scope="col">Corrente</th><th scope="col">Potência</th></tr></thead><tbody>${rows.join("")}</tbody>`;
 }
 
@@ -186,17 +202,23 @@ function drawProperties() {
       : `<h2>Propriedades</h2><p class="muted">Selecione uma peça para mudar o valor.</p>`;
   } else {
     const info = INFO[part.kind];
-    const label = part.kind === "D" || part.kind === "LED" ? "Queda direta" : "Valor";
+    const label = part.kind === "D" || part.kind === "LED" ? "Queda direta" : part.kind === "AC" ? "Pico" : "Valor";
+    if (part.kind === "S") {
+      box.innerHTML = `<h2>Chave ${part.id}</h2><p>Está ${part.value ? "fechada" : "aberta"}.</p>
+        <div class="row"><button type="button" data-do="toggle">${part.value ? "Abrir chave" : "Fechar chave"}</button><button type="button" data-do="rotate">Girar</button><button type="button" data-do="delete">Apagar</button></div>`;
+      return;
+    }
     box.innerHTML = `<h2>${info.name} ${part.id}</h2>
       <label>${label} (${info.unit}) <input id="value" autocomplete="off" value="${formatValue(part.value, "").trim().replace(" ", "")}"></label>
       ${part.kind === "R" ? `<label>Potência máxima (W) <input id="rating" inputmode="decimal" value="${String(part.rating ?? 0.25).replace(".", ",")}"></label>` : ""}
+      ${part.kind === "AC" ? `<label>Frequência (Hz) <input id="freq" autocomplete="off" value="${part.freq ?? 60}"></label>` : ""}
       <p class="muted" id="value-help">Aceita 4k7, 10u, 0,5.</p>
       <div class="row"><button type="button" data-do="rotate">Girar</button><button type="button" data-do="delete">Apagar</button></div>`;
-    for (const field of ["value", "rating"] as const) {
+    for (const field of ["value", "rating", "freq"] as const) {
       const input = document.getElementById(field) as HTMLInputElement | null;
       input?.addEventListener("change", () => {
         const value = parseValue(input.value);
-        if (Number.isNaN(value)) {
+        if (!Number.isFinite(value) || (field !== "value" && value <= 0)) {
           input.setAttribute("aria-invalid", "true");
           $("value-help").textContent = "Não entendi esse número. Exemplos: 4k7, 10u, 0,5.";
           return;
@@ -210,13 +232,25 @@ function drawProperties() {
 let samples: Sample[] = [];
 
 function drawScope() {
-  const stored = board.parts.filter((p) => p.kind === "C" || p.kind === "L");
+  const stored = board.parts.filter((p) => p.kind === "C" || p.kind === "L" || p.kind === "AC");
   const scope = $("scope");
   scope.hidden = stored.length === 0 || !report.solution;
   if (scope.hidden) return;
-  const chosen = selection?.type === "part" ? board.parts[selection.index] : stored[0];
+  // Sem seleção, mostra o que há de interessante: quem guarda energia, não a própria fonte.
+  const chosen =
+    selection?.type === "part"
+      ? board.parts[selection.index]
+      : (stored.find((p) => p.kind !== "AC") ?? board.parts.find((p) => p.kind !== "AC") ?? stored[0]);
   const current = chosen.kind === "L";
-  samples = transient(netlist(board).parts, duration, 400);
+  const source = netlist(board).parts.find((p) => p.kind === "AC");
+  try {
+    samples = transient(netlist(board).parts, duration, 1000);
+  } catch (error) {
+    $("graph").innerHTML = "";
+    $("graph").onpointermove = null;
+    $("probe").textContent = `Não deu para simular no tempo: ${(error as Error).message}. Tente outra duração.`;
+    return;
+  }
   const values = samples.map((s) => (current ? s.parts[chosen.id].i : s.parts[chosen.id].v));
   const low = Math.min(0, ...values);
   const high = Math.max(0, ...values);
@@ -228,6 +262,9 @@ function drawScope() {
   $("graph").innerHTML =
     `<line class="axis" x1="0" x2="640" y1="${y(0)}" y2="${y(0)}"/>` +
     [1, 2, 3].map((n) => `<line class="tick" x1="${n * 160}" x2="${n * 160}" y1="10" y2="140"/>`).join("") +
+    (source && source.id !== chosen.id
+      ? `<polyline class="reference" points="${samples.map((s, i) => `${((i + 1) / samples.length) * 640},${y(current ? 0 : s.parts[source.id].v).toFixed(2)}`).join(" ")}"/>`
+      : "") +
     `<polyline class="trace" points="${points}"/><line id="needle" class="needle" y1="10" y2="140" x1="-9" x2="-9"/>`;
   const summary = `${quantity} em ${chosen.id}: final ${formatValue(values[values.length - 1], symbol)}, pico ${formatValue(Math.abs(high) > Math.abs(low) ? high : low, symbol)}`;
   $("probe").textContent = summary[0].toUpperCase() + summary.slice(1);
@@ -297,8 +334,13 @@ function rotate() {
     const mid: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     part.turn = (part.turn + 1) % 4;
     const [start, end] = terminals({ ...part, at: [0, 0] });
-    part.at = clamp([mid[0] - (start[0] + end[0]) / 2, mid[1] - (start[1] + end[1]) / 2]);
+    part.at = fit([mid[0] - (start[0] + end[0]) / 2, mid[1] - (start[1] + end[1]) / 2], part.turn, COLS, ROWS);
   });
+}
+
+function toggle() {
+  const part = selection?.type === "part" ? board.parts[selection.index] : null;
+  if (part?.kind === "S") change(() => (part.value = part.value ? 0 : 1));
 }
 
 /** Usa a ferramenta atual no ponto do cursor. */
@@ -316,7 +358,8 @@ function act() {
     if (!board.grounds.some((g) => same(g, cursor))) change(() => board.grounds.push(cursor));
   } else if (tool !== "select") {
     const kind = tool;
-    change(() => board.parts.push({ id: nextId(board, kind), kind, at: cursor, turn, value: INFO[kind].value }));
+    const at = fit(cursor, turn, COLS, ROWS);
+    change(() => board.parts.push({ id: nextId(board, kind), kind, at, turn, value: INFO[kind].value, ...(kind === "AC" ? { freq: 60 } : {}) }));
   } else {
     const index = board.parts.findIndex((p) => terminals(p).some((t) => same(t, cursor)));
     select(index >= 0 ? { type: "part", index } : null);
@@ -342,6 +385,9 @@ boardEl.addEventListener("pointerdown", (event) => {
     drag = { index, offset: [cursor[0] - at[0], cursor[1] - at[1]], moved: false, before: JSON.stringify(board) };
     boardEl.setPointerCapture(event.pointerId);
     select({ type: "part", index });
+    const twice = lastTap.index === index && event.timeStamp - lastTap.at < 400;
+    lastTap = twice ? { index: -1, at: 0 } : { index, at: event.timeStamp };
+    if (twice) toggle();
   } else if (wire !== undefined) select({ type: "wire", index: Number(wire) });
   else select({ type: "ground", index: Number(ground) });
 });
@@ -352,7 +398,7 @@ boardEl.addEventListener("pointermove", (event) => {
   cursor = point;
   showCursor = tool !== "select";
   if (drag) {
-    const at = clamp([point[0] - drag.offset[0], point[1] - drag.offset[1]]);
+    const at = fit([point[0] - drag.offset[0], point[1] - drag.offset[1]], board.parts[drag.index].turn, COLS, ROWS);
     if (!same(at, board.parts[drag.index].at)) {
       board.parts[drag.index].at = at;
       drag.moved = true;
@@ -401,6 +447,7 @@ $("properties").addEventListener("click", (event) => {
   const action = (event.target as Element).closest<HTMLElement>("[data-do]")?.dataset.do;
   if (action === "delete") remove();
   if (action === "rotate") rotate();
+  if (action === "toggle") toggle();
 });
 
 $("readings").addEventListener("click", (event) => {
@@ -461,6 +508,16 @@ $("clear").onclick = () => {
   change(() => (board = { parts: [], wires: [], grounds: [] }));
 };
 $("save").onclick = () => download("circuito.json", "application/json", JSON.stringify(board, null, 2));
+$("share").onclick = async () => {
+  const url = `${location.origin}${location.pathname}#p=${encodeURIComponent(JSON.stringify(board))}`;
+  window.history.replaceState(null, "", url);
+  try {
+    await navigator.clipboard.writeText(url);
+    $("hint").textContent = "Link copiado. Quem abrir vê este circuito.";
+  } catch {
+    $("hint").textContent = "Não consegui copiar. O link está na barra de endereço.";
+  }
+};
 $("open").onclick = () => $("file").click();
 $<HTMLInputElement>("file").onchange = async (event) => {
   const input = event.target as HTMLInputElement;
@@ -477,6 +534,8 @@ $<HTMLInputElement>("file").onchange = async (event) => {
 };
 $("export").onclick = () => {
   // O SVG exportado leva os estilos já calculados, para abrir fora da página.
+  showCursor = false;
+  drawBoard();
   const copy = boardEl.cloneNode(true) as SVGSVGElement;
   const source = [...boardEl.querySelectorAll("*")];
   [...copy.querySelectorAll("*")].forEach((el, i) => {
