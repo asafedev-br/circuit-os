@@ -16,6 +16,8 @@ export interface Placed {
   /** Furo do terminal positivo (ânodo nos diodos). */
   a: Hole;
   b: Hole;
+  /** Terceiro furo: a base do transistor ou a entrada − do amplificador. */
+  c?: Hole;
 }
 
 export interface Jumper {
@@ -40,7 +42,7 @@ export interface Layout {
 }
 
 /** Quantas colunas cada peça cobre. */
-const SPAN: Record<Kind, number> = { R: 4, V: 3, I: 3, C: 2, L: 4, D: 4, LED: 2, S: 3, AC: 3, ZD: 4, LA: 3, FU: 4, LDR: 3, NTC: 2, SQ: 3, NPN: 4, PNP: 4, OP: 4 };
+const SPAN: Record<Kind, number> = { R: 4, V: 3, I: 3, C: 3, L: 4, D: 4, LED: 3, S: 3, AC: 3, ZD: 4, LA: 3, FU: 4, LDR: 3, NTC: 3, SQ: 3, NPN: 4, PNP: 4, OP: 4 };
 
 /**
  * Distribui o circuito na protoboard. Cada peça ocupa um trecho próprio de colunas; duas vizinhas
@@ -50,7 +52,7 @@ const SPAN: Record<Kind, number> = { R: 4, V: 3, I: 3, C: 2, L: 4, D: 4, LED: 2,
 export function layout(components: Component[]): Layout {
   const source = components.find((c) => isVoltageSource(c.kind) && c.a !== c.b && (c.a === GROUND || c.b === GROUND));
   const hot = source && (source.a === GROUND ? source.b : source.a);
-  const hasGround = components.some((c) => c.a === GROUND || c.b === GROUND);
+  const hasGround = components.some((c) => [c.a, c.b, c.c].includes(GROUND));
   const rails = { plus: hot, minus: hasGround ? GROUND : undefined };
   const rail = (node: string): Row => (node === GROUND ? "-" : "+");
   const supply: Placed | null = source
@@ -64,15 +66,30 @@ export function layout(components: Component[]): Layout {
   let col = 3;
   while (pending.length > 0) {
     const last: string | undefined = right?.node;
-    let index = pending.findIndex((c) => c.a === last || c.b === last);
-    if (index < 0) index = pending.findIndex((c) => c.a === hot || c.b === hot);
+    const touches = (c: Component, node: string | undefined) => node !== undefined && [c.a, c.b, c.c].includes(node);
+    let index = pending.findIndex((c) => touches(c, last));
+    if (index < 0) index = pending.findIndex((c) => touches(c, hot));
     const [c] = pending.splice(Math.max(0, index), 1);
+    const row: Row = parts.length % 2 ? "d" : "c";
+    if (c.c !== undefined) {
+      // Três pernas na ordem do encapsulamento: C B E no transistor; − + saída no amplificador.
+      const order = c.kind === "OP" ? (["c", "b", "a"] as const) : (["a", "c", "b"] as const);
+      const start: number = right && c[order[0]] === right.node ? right.col : right ? right.col + 2 : col;
+      const holes = {} as Record<"a" | "b" | "c", Hole>;
+      order.forEach((pin, k) => {
+        holes[pin] = { col: start + 2 * k, row };
+        nodes[start + 2 * k] = c[pin]!;
+      });
+      col = start + SPAN[c.kind];
+      parts.push({ id: c.id, kind: c.kind, value: c.value, ...holes });
+      right = { col, node: c[order[2]]! };
+      continue;
+    }
     // Vira a peça para o terminal que continua a cadeia ficar à esquerda.
     const flip: boolean = c.a !== last && (c.b === last || (c.b === hot && c.a !== hot));
     const [first, second]: string[] = flip ? [c.b, c.a] : [c.a, c.b];
     const start: number = right && first === right.node ? right.col : right ? right.col + 2 : col;
     col = start + SPAN[c.kind];
-    const row: Row = parts.length % 2 ? "d" : "c";
     const left: Hole = { col: start, row };
     const end: Hole = { col, row };
     nodes[start] = first;

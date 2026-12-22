@@ -5,10 +5,10 @@ import { drawPart, glow, ring, terminalBlock } from "./parts.ts";
 
 const P = 22;
 /** Fileira única das peças; entre elas sempre sobra uma coluna livre. */
-const ROW = 96;
+const ROW = 118;
 const PLUS = 30;
 /** Primeira canaleta das trilhas da face de baixo. */
-const TRACK_Y = 144;
+const TRACK_Y = 190;
 /** Dobra a 45 graus das trilhas. */
 const CUT = 8;
 
@@ -29,21 +29,24 @@ const mm = (px: number) => Math.round((px / P) * 2.54);
  * Posição de cada coluna na placa. Onde duas peças em série dividiriam a coluna, a segunda
  * ganha a sua, duas adiante, ligada à primeira por uma trilha curta.
  */
+const leftmost = (p: Placed) => Math.min(p.a.col, p.b.col, p.c?.col ?? Infinity);
+
 function spread(parts: Placed[]) {
   const near = new Map<number, number>();
-  const spans = new Map<string, { a: number; b: number }>();
+  const spans = new Map<string, { a: number; b: number; c?: number }>();
   const joints: { from: number; to: number; col: number }[] = [];
   let offset = 0;
   let end = -1;
   let last = 3;
-  for (const part of [...parts].sort((p, q) => Math.min(p.a.col, p.b.col) - Math.min(q.a.col, q.b.col))) {
-    const [start, stop] = [Math.min(part.a.col, part.b.col), Math.max(part.a.col, part.b.col)];
+  for (const part of [...parts].sort((p, q) => leftmost(p) - leftmost(q))) {
+    const cols = [part.a.col, part.b.col, ...(part.c ? [part.c.col] : [])];
+    const [start, stop] = [Math.min(...cols), Math.max(...cols)];
     if (start === end) {
       offset += 2;
       joints.push({ col: start, from: near.get(start)!, to: start + offset });
     }
-    for (const col of [start, stop]) if (!near.has(col)) near.set(col, col + offset);
-    spans.set(part.id, { a: part.a.col + offset, b: part.b.col + offset });
+    for (const col of cols) if (!near.has(col)) near.set(col, col + offset);
+    spans.set(part.id, { a: part.a.col + offset, b: part.b.col + offset, c: part.c && part.c.col + offset });
     end = stop;
     last = stop + offset;
   }
@@ -58,7 +61,7 @@ export function drawProtoboard(plan: Layout, solution: Solution | null, selected
   const places = spread(plan.parts);
   const left = plan.supply ? 88 : -4;
   const x = (col: number) => left + col * P;
-  const bottom = plan.tracks ? TRACK_Y + plan.tracks * P + 6 : 160;
+  const bottom = plan.tracks ? TRACK_Y + plan.tracks * P + 6 : 196;
   const height = bottom + 40;
   const width = plan.parts.length ? x(places.last) + 50 : 420;
   const y = (hole: Hole) => (hole.row === "+" ? PLUS : hole.row === "-" ? bottom : ROW);
@@ -127,7 +130,7 @@ export function drawProtoboard(plan: Layout, solution: Solution | null, selected
 
   // Ilhas só onde há solda.
   let pads = "";
-  for (const span of places.spans.values()) pads += ring(x(span.a), ROW, 6) + ring(x(span.b), ROW, 6);
+  for (const span of places.spans.values()) pads += ring(x(span.a), ROW, 6) + ring(x(span.b), ROW, 6) + (span.c === undefined ? "" : ring(x(span.c), ROW, 6));
   out.push(`<path d="${pads}${vias}" style="fill:var(--mesa);stroke:var(--ouro)" stroke-width="3"/>`);
 
   // Zonas de ponta de prova: passar sobre uma ilha ou barramento mostra a tensão.
@@ -138,13 +141,13 @@ export function drawProtoboard(plan: Layout, solution: Solution | null, selected
 
   if (plan.supply) {
     const s = plan.supply;
-    const reading = formatValue(s.value, "V") + (s.kind === "AC" ? " AC" : s.kind === "SQ" ? " pulso" : "");
+    const reading = formatValue(s.value, "V") + (s.kind === "SQ" ? " pulso" : ""); // na senoide os bornes já mostram o til
     out.push(`<g class="pick${s.id === selected ? " on" : ""}" data-id="${s.id}" tabindex="0" role="button" aria-label="Fonte ${s.id}, ${reading}">${terminalBlock(mid, reading, s.id, s.kind === "AC")}</g>`);
   }
 
   for (const part of plan.parts) {
     const span = places.spans.get(part.id)!;
-    out.push(drawPart(part, x(span.a), x(span.b), ROW, solution, selected, flagged.get(part.id)));
+    out.push(drawPart(part, x(span.a), x(span.b), ROW, solution, selected, flagged.get(part.id), span.c === undefined ? undefined : x(span.c)));
   }
   out.push(`<defs><radialGradient id="luz-led"><stop offset=".2" stop-color="#ff6b52" stop-opacity=".38"/><stop offset=".6" stop-color="#ff5a48" stop-opacity=".14"/><stop offset="1" stop-color="#ff5a48" stop-opacity="0"/></radialGradient></defs>`);
   for (const part of plan.parts) {

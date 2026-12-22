@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { netlist, parseBoard } from "../src/engine/board.ts";
+import { layout } from "../src/engine/protoboard.ts";
 import { analyze } from "../src/engine/diagnose.ts";
 import { EXAMPLES } from "../src/engine/examples.ts";
 import { solve, transient } from "../src/engine/solve.ts";
@@ -80,6 +81,17 @@ describe("desenho com três terminais", () => {
     const amp = analyze(netlist(EXAMPLES.ampop.board).parts);
     expect(amp.findings).toEqual([]);
     expect(amp.solution!.parts.OP1.v).toBeCloseTo(5, 1);
+  });
+
+  it("a placa monta as três pernas em colunas próprias", () => {
+    for (const key of ["transistor", "ampop"]) {
+      const parts = netlist(EXAMPLES[key].board).parts;
+      const plan = layout(parts);
+      const three = plan.parts.find((p) => p.c)!;
+      const source = parts.find((p) => p.id === three.id)!;
+      expect(new Set([three.a.col, three.b.col, three.c!.col]).size).toBe(3);
+      expect([plan.nodes[three.a.col], plan.nodes[three.b.col], plan.nodes[three.c!.col]]).toEqual([source.a, source.b, source.c]);
+    }
   });
 
   it("o arquivo salvo abre de novo", () => {

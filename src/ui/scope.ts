@@ -23,7 +23,7 @@ export function drawScope() {
   const chosen =
     state.selection?.type === "part"
       ? state.board.parts[state.selection.index]
-      : (stored.find((p) => !isPeriodic(p.kind)) ?? state.board.parts.find((p) => !isPeriodic(p.kind)) ?? stored[0]);
+      : (stored.find((p) => !isPeriodic(p.kind)) ?? state.board.parts.find((p) => p.kind === "OP") ?? state.board.parts.find((p) => !isPeriodic(p.kind)) ?? stored[0]);
   const current = chosen.kind === "L";
   const source = netlist(state.board).parts.find((p) => isPeriodic(p.kind));
   let samples: Sample[];
