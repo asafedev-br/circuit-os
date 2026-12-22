@@ -28,6 +28,7 @@ export class Board3D {
   private rot: CSS2DRenderer;
   private ctl: OrbitControls;
   private lcd: Lcd;
+  private alavancaModo!: THREE.Mesh;
   private moveis: Moveis;
   private voo: Voo | null = null;
   private quadroPedido = 0;
@@ -49,6 +50,8 @@ export class Board3D {
     this.rot = new CSS2DRenderer(); this.rot.domElement.className = 'rotulos'; el.appendChild(this.rot.domElement);
     this.ctl = new OrbitControls(this.cam, r.domElement);
     Object.assign(this.ctl, { enableDamping: false, maxPolarAngle: Math.PI * 0.44, minDistance: 6, maxDistance: 48, zoomSpeed: 0.8, enablePan: false });
+    // O esquerdo fica livre para as chaves e botões; a câmera gira com o direito.
+    this.ctl.mouseButtons = { MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
     this.vista('angulo', false);
     luzes(this.cena);
     const m = new Montagem(this.cena);
@@ -102,7 +105,7 @@ export class Board3D {
     const smd = gerarSMD();
     parafusos(m);
     criarPcb(m.cena, smd, () => { this.pede(); this.lcd.repintar(); });
-    componentes(m, smd);
+    this.alavancaModo = componentes(m, smd);
     conectores(m);
     const { segs, pontos } = displays(m);
     const leds = criarLeds(m);
@@ -136,5 +139,6 @@ export class Board3D {
     leds.forEach((l, i) => l.alvo = saidas.led[i] ? 1 : 0);
     this.pede();
   }
+  modo(prog: boolean) { this.alavancaModo.position.z = prog ? 2.7 : 3.3; this.r.shadowMap.needsUpdate = true; this.pede(); }
   nomes(v: boolean) { this.el.classList.toggle('com-nomes', v); this.pede(); }
 }

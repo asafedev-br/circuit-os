@@ -60,6 +60,7 @@
         </div>
         <p id="clock-state"></p>
       </div>
+      <button type="button" id="mode" aria-pressed="false" title="Chave SW11 da placa">SW11: RUN</button>
       <label class="bounce"><input type="checkbox" id="bounce"> Simular repique nos contatos</label>
     </section>
 
@@ -68,6 +69,7 @@
     <section class="editor" aria-label="Código VHDL">
       <div class="editor-head">
         <h2 class="cap">aula.vhd</h2>
+        <div class="tabs" role="group" aria-label="Editor"><button type="button" id="tab-code" aria-pressed="true">Código</button><button type="button" id="tab-pins" aria-pressed="false">Pinos</button></div>
         <span id="state" aria-live="polite"></span>
         <button type="button" id="load" title="Ctrl + Enter">Gravar na placa</button>
       </div>
@@ -79,6 +81,7 @@
           <textarea id="source" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Código VHDL" aria-describedby="report"></textarea>
         </div>
       </div>
+      <div id="planner" hidden></div>
       <div id="report" aria-live="polite"></div>
     </section>
   </div>

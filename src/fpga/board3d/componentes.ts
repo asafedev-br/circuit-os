@@ -33,10 +33,15 @@ export function componentes(m: Montagem, smd: Smd[]) {
   m.chip(0.6, 0.9, 0.08, 'MAX', '3232', 6.75, 1.2);
   montarSMD(m.cena, smd);
   // chave RUN/PROG ao lado dos displays
-  m.caixa(0.5, 0.3, 1.1, mat(0x7d828a, { metalness: 0.85, roughness: 0.35 }), -7.55, Y + 0.15, 3.0);
-  m.caixa(0.22, 0.2, 0.28, 0x1d1e22, -7.55, Y + 0.38, 3.3);
+  const base = m.caixa(0.5, 0.3, 1.1, mat(0x7d828a, { metalness: 0.85, roughness: 0.35 }), -7.55, Y + 0.15, 3.0);
+  const alavanca = m.caixa(0.22, 0.2, 0.28, 0x1d1e22, -7.55, Y + 0.38, 3.3);
+  const area = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.8, 1.7), new THREE.MeshBasicMaterial({ visible: false })); // área de toque folgada
+  area.position.set(-7.55, Y + 0.3, 3.0); m.cena.add(area);
+  const dados = { tipo: 'prog' as const, pino: '', nome: 'SW11: RUN grava na FPGA, PROG grava na flash' };
+  [base, alavanca, area].forEach(o => m.alvo(o, dados));
   // slot de cartão SD
   m.caixa(1.5, 0.18, 1.6, mat(0x7d828a, { metalness: 0.85, roughness: 0.35 }), 4.4, Y + 0.09, -5.2);
+  return alavanca;
 }
 
 export function conectores(m: Montagem) {

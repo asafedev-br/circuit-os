@@ -10,6 +10,7 @@ export type Alvo = { pino: string; nome: string } & (
   | { tipo: "sw" | "btn" | "led"; i: number }
   | { tipo: "hex"; d: number }
   | { tipo: "seg"; d: number; seg: number }
+  | { tipo: 'prog' }
 );
 
 export class Montagem {

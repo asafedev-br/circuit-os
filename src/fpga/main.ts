@@ -4,7 +4,9 @@ import { download } from "../download.ts";
 import { EXAMPLES } from "./examples.ts";
 import { colorize, escape } from "./highlight.ts";
 import { codeFromHash, hashFromCode } from "./link.ts";
-import { BUTTON_PINS, SW_PINS } from "./pins.ts";
+import { BUTTON_PINS, CLOCK_PIN, DP_PINS, HEX_PINS, LED_PINS, SW_PINS } from "./pins.ts";
+import { setPin } from "./planner.ts";
+import { readDesign } from "./wiring.ts";
 
 const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelector(sel) as unknown as T;
 const STORE = "circuitos.fpga";
@@ -17,6 +19,9 @@ let board: Board | null = null;
 let view: Board3D | null = null;
 let failure: CompileError | null = null;
 let shown = "";
+/** Chave SW11. Em PROG, gravar vai para a flash e a placa só muda ao voltar para RUN. */
+let prog = false;
+let flashed: { code: string; board: Board } | null = null;
 
 
 /* ---------- editor ---------- */
@@ -39,7 +44,7 @@ function drawState(): void {
   const state = $("#state");
   const dirty = source.value !== shown;
   state.className = dirty ? "dirty" : failure ? "bad" : "";
-  state.textContent = dirty ? "alterado, falta gravar" : failure ? "não gravou" : "gravado na placa";
+  state.textContent = dirty ? "alterado, falta gravar" : failure ? "não gravou" : flashed !== null ? "gravado na flash" : "gravado na placa";
 }
 
 function drawReport(): void {
@@ -49,11 +54,13 @@ function drawReport(): void {
     const go = failure.line ? `<button type="button" class="goto" data-line="${failure.line}">Ir até a linha</button>` : "";
     items.push(`<p class="erro"><strong>Erro</strong>${where}${escape(failure.message)}${go}</p>`);
     if (board) items.push('<p class="ok">A placa continua com o último código que gravou.</p>');
-  } else if (board) {
-    for (const n of board.notes) items.push(`<p class="${n.level}"><strong>${n.level === "erro" ? "Quartus recusa" : "Atenção"}</strong>${escape(n.text)}</p>`);
-    if (!board.notes.length) items.push('<p class="ok">Sem avisos de pinos. O teste final continua sendo compilar no Quartus.</p>');
-    for (const m of board.log()) items.push(`<p class="ok">report: ${escape(m)}</p>`);
+  } else if (flashed?.board ?? board) {
+    const current = (flashed?.board ?? board)!;
+    for (const n of current.notes) items.push(`<p class="${n.level}"><strong>${n.level === "erro" ? "Quartus recusa" : "Atenção"}</strong>${escape(n.text)}</p>`);
+    if (!current.notes.length) items.push('<p class="ok">Sem avisos de pinos. O teste final continua sendo compilar no Quartus.</p>');
+    for (const m of current.log()) items.push(`<p class="ok">report: ${escape(m)}</p>`);
   }
+  if (flashed !== null && !failure) items.unshift('<p class="aviso"><strong>Flash</strong>O código foi para a memória flash. Volte a chave SW11 para RUN e a placa reinicia com ele.</p>');
   $("#report").innerHTML = items.join("");
 }
 
@@ -62,7 +69,8 @@ function load(): void {
   shown = source.value;
   try {
     const next = new Board(source.value, inputs);
-    board = next;
+    if (prog) flashed = { code: source.value, board: next };
+    else board = next;
     failure = null;
   } catch (e) {
     failure = toError(e);
@@ -72,6 +80,27 @@ function load(): void {
   drawReport();
   refresh();
   save();
+}
+
+function toggleMode(): void {
+  prog = !prog;
+  const button = $("#mode");
+  button.setAttribute("aria-pressed", String(prog));
+  button.textContent = `SW11: ${prog ? "PROG" : "RUN"}`;
+  view?.modo(prog);
+  if (!prog && flashed !== null) {
+    // Na placa real, a FPGA lê a flash ao ligar: aqui a volta para RUN já reinicia.
+    setRunning(false);
+    board = flashed.board;
+    shown = flashed.code;
+    flashed = null;
+    failure = null;
+    previous = "";
+    guard((b) => b.set(inputs));
+  }
+  drawCode();
+  drawReport();
+  refresh();
 }
 
 /** Um erro durante a simulação (laço sem fim, índice fora) desliga a placa. */
@@ -285,8 +314,11 @@ function open(code: string): void {
   const example = EXAMPLES.find((e) => e.code === code);
   select.value = example?.id ?? "";
   $("#example-hint").textContent = example?.hint ?? "";
-  board = null;
+  // Em PROG a FPGA continua com o que já roda; o novo código só vai para a flash.
+  if (!prog) board = null;
+  flashed = null;
   load();
+  drawPlanner();
 }
 
 select.addEventListener("change", () => {
@@ -315,6 +347,7 @@ $("#load").addEventListener("click", load);
 $("#report").addEventListener("click", (e) => {
   const go = (e.target as Element).closest<HTMLElement>("[data-line]");
   if (!go) return;
+  showPlanner(false);
   const lines = source.value.split("\n");
   const n = +go.dataset.line!;
   const start = lines.slice(0, n - 1).join("\n").length + (n > 1 ? 1 : 0);
@@ -358,6 +391,57 @@ function initialCode(): string {
   return EXAMPLES[0].code;
 }
 
+/* ---------- pin planner ---------- */
+
+const planner = $("#planner");
+const PIN_GROUPS: [string, [string, string][]][] = [
+  ["Chaves", SW_PINS.map((p, i) => [p, `SW${i}`])],
+  ["Botões", BUTTON_PINS.map((p, i) => [p, `BUTTON${i}`])],
+  ["LEDs", LED_PINS.map((p, i) => [p, `LEDG${i}`])],
+  ...HEX_PINS.map((list, d): [string, [string, string][]] => [`HEX${d}`, [...list.map((p, s): [string, string] => [p, `segmento ${"abcdefg"[s]}`]), [DP_PINS[d], "ponto"]]]),
+  ["Clock", [[CLOCK_PIN, "CLOCK_50"]]],
+];
+
+function pinOptions(current: string): string {
+  const known = PIN_GROUPS.some(([, list]) => list.some(([p]) => p === current));
+  const other = current && !known ? `<option selected>${escape(current)}</option>` : "";
+  return `<option value="">sem pino</option>${other}` + PIN_GROUPS.map(([name, list]) =>
+    `<optgroup label="${name}">${list.map(([p, label]) => `<option value="${p}"${p === current ? " selected" : ""}>${p} · ${label}</option>`).join("")}</optgroup>`).join("");
+}
+
+function drawPlanner(): void {
+  if (planner.hidden) return;
+  const design = readDesign(source.value);
+  planner.innerHTML = design
+    ? `<table><thead><tr><th>Sinal</th><th>Direção</th><th>Pino</th></tr></thead><tbody>${design.ports.flatMap((p) =>
+        p.bits.map((b, k) => {
+          const name = escape(b.idx === null ? p.name : `${p.name}(${b.idx})`);
+          return `<tr><th scope="row">${name}</th><td>${p.mode === "in" ? "entrada" : "saída"}</td><td><select data-port="${escape(p.name)}" data-bit="${k}" aria-label="Pino de ${name}">${pinOptions(b.pin ?? "")}</select></td></tr>`;
+        })).join("")}</tbody></table>`
+    : '<p>Escreva uma entity com port para atribuir os pinos.</p>';
+}
+
+planner.addEventListener("change", (e) => {
+  const select = e.target as HTMLSelectElement;
+  const { port, bit } = select.dataset;
+  source.value = setPin(source.value, port!, +bit!, select.value);
+  drawCode();
+  save();
+  drawPlanner();
+  planner.querySelector<HTMLSelectElement>(`select[data-port="${port}"][data-bit="${bit}"]`)?.focus();
+});
+
+function showPlanner(on: boolean): void {
+  planner.hidden = !on;
+  $(".code").hidden = on;
+  $("#tab-code").setAttribute("aria-pressed", String(!on));
+  $("#tab-pins").setAttribute("aria-pressed", String(on));
+  drawPlanner();
+}
+$("#tab-code").addEventListener("click", () => showPlanner(false));
+$("#tab-pins").addEventListener("click", () => showPlanner(true));
+$("#mode").addEventListener("click", toggleMode);
+
 /* ---------- placa 3D ---------- */
 
 const holder = $("#board3d");
@@ -380,10 +464,11 @@ open(initialCode());
 import("./board3d/index.ts")
   .then(({ Board3D }) => {
     holder.textContent = "";
-    view = new Board3D(holder, { chave: toggle, botao: press });
+    view = new Board3D(holder, { chave: toggle, botao: press, modo: toggleMode });
+    view.modo(prog);
     previous = "";
     refresh();
-    hint("Clique nas chaves, segure os botões, arraste para girar. Teclado: 0 a 9, A, S, D.");
+    hint("Botão esquerdo mexe nas peças, direito gira a placa, rolagem aproxima. Teclado: 0 a 9, A, S, D.");
   })
   .catch(() => {
     holder.innerHTML = '<p class="loading">Este navegador não conseguiu desenhar a placa em 3D. As chaves, os botões e as saídas abaixo funcionam do mesmo jeito.</p>';
