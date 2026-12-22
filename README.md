@@ -8,9 +8,13 @@ Monte um circuito no navegador, veja tensões e correntes e receba um diagnósti
 
 ## O que faz
 
+- Vista **Placa**: o mesmo circuito montado como uma placa de circuito impresso, com as peças, as trilhas e a serigrafia.
+- Botão giratório para mudar o valor da peça, e faixas de cor do resistor com os nomes.
 - Editor em grade: resistor, fonte de tensão e de corrente, capacitor, indutor, diodo, LED, chave, fonte senoidal, fio e terra.
 - Regime permanente em corrente contínua e resposta no tempo de circuitos RC, RL e RLC.
-- Cor do fio mostra a tensão; os pontos andando mostram o sentido e a intensidade da corrente.
+- A cor do fio mostra a tensão em três degraus, e setas mostram o sentido da corrente.
+- Nos erros com saída segura, o botão **Consertar** aplica o valor sugerido.
+- Passe o ponteiro (ou toque) num fio para ler a tensão daquele ponto.
 - Diagnóstico: curto, falta de terra, terminal solto, laço sem resistência, corrente sem retorno, resistor acima da potência, LED com corrente demais (com sugestão de resistor) ou invertido.
 - Fonte senoidal com picos, potência média e a entrada tracejada no gráfico: dá para ver um filtro atenuando.
 - **Ajustar ao circuito** escolhe a duração do gráfico pela constante de tempo.
@@ -72,7 +76,3 @@ Ainda não existem:
 
 MIT
 
-## Conserto e ponta de prova
-
-- Nos erros que têm saída segura, o botão **Consertar** aplica o valor sugerido (Ctrl+Z desfaz).
-- Passe o mouse sobre um fio para ler a tensão daquele ponto.

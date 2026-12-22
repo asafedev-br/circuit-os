@@ -3,67 +3,120 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f356b">
   <title>CIRCUIT OS: monte, simule e entenda circuitos</title>
   <meta name="description" content="Editor e simulador de circuitos no navegador, com diagnóstico em português.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 8h3l1.5-4 3 8 3-8L12 8h4' fill='none' stroke='%231746C8' stroke-width='1.8'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230f356b'/%3E%3Cpath d='M2 12h4l5-5h3' fill='none' stroke='%234fd8ff' stroke-width='1.8'/%3E%3Ccircle cx='3' cy='12' r='2' fill='%23f2cf6b'/%3E%3Ccircle cx='13' cy='7' r='2' fill='%23f2cf6b'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@75..150,800&family=Chivo:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@500;600;700&family=DM+Mono:wght@300;400;500&display=swap">
   <link rel="stylesheet" href="./src/ui/style.css">
 </head>
 <body>
-  <header>
-    <h1>CIRCUIT OS</h1>
-    <label class="example">Exemplo <select id="example"></select></label>
-    <div class="actions">
-      <button id="undo" type="button">Desfazer</button>
-      <button id="clear" type="button">Limpar</button>
-      <button id="open" type="button">Abrir</button>
-      <button id="save" type="button">Salvar arquivo</button>
-      <button id="share" type="button">Copiar link</button>
-      <button id="export" type="button">Exportar SVG</button>
-      <input id="file" type="file" accept=".json,application/json" hidden>
-    </div>
-  </header>
-  <main>
-    <nav id="tools" aria-label="Ferramentas"></nav>
+  <svg id="deco" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+  <div class="device">
+    <header class="top">
+      <div class="brand"><h1>Circuit OS</h1><p>bancada de circuitos</p></div>
+      <div class="views" role="group" aria-label="Vista">
+        <button type="button" data-view="schema" aria-pressed="true">Esquema</button>
+        <button type="button" data-view="proto" aria-pressed="false">Placa</button>
+      </div>
+      <label class="program"><span>Exemplo</span><select id="example"></select></label>
+      <div class="ports">
+        <button id="undo" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5 4 9l4 4M4 9h8a4 4 0 0 1 0 8h-2"/></svg><span>Desfazer</span></button>
+        <button id="clear" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg><span>Limpar</span></button>
+        <button id="open" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 13V3M6 7l4-4 4 4M4 13v4h12v-4"/></svg><span>Abrir</span></button>
+        <button id="save" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 9l4 4 4-4M4 13v4h12v-4"/></svg><span>Salvar<span class="long"> arquivo</span></span></button>
+        <button id="share" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 12l4-4M9 6l2-2a3.5 3.5 0 0 1 5 5l-2 2M11 14l-2 2a3.5 3.5 0 0 1-5-5l2-2"/></svg><span><span class="long">Copiar </span>link</span></button>
+        <button id="export" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h14v14H3zM6 13l3-4 2 2 3-4"/></svg><span><span class="long">Exportar </span>SVG</span></button>
+        <input id="file" type="file" accept=".json,application/json" hidden>
+      </div>
+    </header>
+
+    <section class="visor" aria-label="Visor">
+      <div class="readout">
+        <p id="r-name" class="cap"></p>
+        <p class="volts"><b id="r-v"></b><i id="r-vu"></i></p>
+        <dl>
+          <div><dt>Corrente</dt><dd><b id="r-i"></b><i id="r-iu"></i></dd></div>
+          <div><dt>Potência</dt><dd><b id="r-p"></b><i id="r-pu"></i></dd></div>
+        </dl>
+        <ul id="segments" aria-label="Estado do circuito"></ul>
+      </div>
+      <div class="diag">
+        <h2 class="cap">Diagnóstico</h2>
+        <ul id="findings" aria-live="polite"></ul>
+      </div>
+      <div class="screen">
+        <div class="tabs">
+          <button type="button" id="readings-title" data-screen="table">Medições</button>
+          <button type="button" data-screen="graph">Gráfico no tempo</button>
+          <div class="scope-tools">
+            <label>Duração <input id="duration" size="6" inputmode="decimal"> s</label>
+            <button id="fit" type="button">Ajustar</button>
+          </div>
+        </div>
+        <div id="measure">
+          <table id="readings"></table>
+          <p id="steady"></p>
+        </div>
+        <div id="scope" hidden>
+          <div class="graph-head"><p id="axis-y" class="cap"></p><p id="key" hidden><i></i><span id="key-main"></span><i class="dashed"></i><span id="key-ref"></span></p></div>
+          <div class="plot">
+            <div id="scale-y"></div>
+            <svg id="graph" viewBox="0 0 640 150" preserveAspectRatio="none" role="img" aria-label="Gráfico da resposta no tempo"></svg>
+            <div id="scale-x"></div>
+          </div>
+          <p id="probe"></p>
+        </div>
+      </div>
+      <button type="button" id="expand" aria-expanded="false">Ver medições e indicadores</button>
+    </section>
+
     <section class="bench" aria-label="Bancada">
       <div class="sheet">
-        <div class="ruler top" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div>
-        <div class="ruler left" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span></div>
         <svg id="board" viewBox="0 0 640 400" tabindex="0" role="application" aria-label="Esquema do circuito. Setas movem o cursor, Enter usa a ferramenta, Delete apaga."></svg>
-        <dl id="title-block"></dl>
+        <div id="proto-scroll" hidden><svg id="proto" role="group" aria-label="Placa montada a partir do esquema"></svg></div>
       </div>
       <div class="under">
-        <p id="hint" aria-live="polite"></p>
         <div id="legend" hidden><span>0 V</span><i></i><span id="legend-max"></span></div>
-      </div>
-      <div id="scope" hidden>
-        <div class="scope-head">
-          <h2>Resposta no tempo</h2>
-          <label>Duração <input id="duration" size="6" inputmode="decimal"> s</label>
-          <button id="fit" type="button">Ajustar ao circuito</button>
-        </div>
-        <div class="plot">
-          <div id="scale-y"></div>
-          <svg id="graph" viewBox="0 0 640 150" preserveAspectRatio="none" role="img" aria-label="Gráfico da resposta no tempo"></svg>
-          <div id="scale-x"></div>
-        </div>
-        <p id="probe"></p>
+        <p id="hint" aria-live="polite"></p>
+        <p id="more" hidden>Arraste para o lado para ver o resto da placa.</p>
       </div>
     </section>
-    <aside>
-      <section id="properties"></section>
-      <section>
-        <h2>Diagnóstico</h2>
-        <ul id="findings" aria-live="polite"></ul>
-      </section>
-      <section>
-        <h2 id="readings-title">Medições em regime</h2>
-        <p id="steady" class="muted"></p>
-        <table id="readings"></table>
-      </section>
+
+    <aside id="properties" aria-label="Peça selecionada">
+      <div class="part-name">
+        <h2 id="prop-title"></h2>
+        <p id="prop-sub"></p>
+      </div>
+      <div class="dial">
+        <div id="knob" role="slider" tabindex="0" aria-label="Valor da peça" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <svg viewBox="-84 -80 168 172" aria-hidden="true">
+            <path id="knob-scale" class="knob-scale"/>
+            <circle class="knob-pad" r="54"/>
+            <circle class="knob-grip" r="47"/>
+            <g id="knob-cap"><circle class="knob-face" r="36"/><path class="knob-mark" d="M0-6V-50"/></g>
+            <text id="knob-min" class="knob-end" x="-52" y="86"></text><text id="knob-max" class="knob-end" x="52" y="86"></text>
+          </svg>
+        </div>
+        <p class="dial-help">Arraste para girar</p>
+      </div>
+      <div class="fields">
+        <label id="f-value"><span id="value-label">Valor</span><input id="value" autocomplete="off"></label>
+        <label id="f-rating"><span>Potência máx. (W)</span><input id="rating" autocomplete="off" inputmode="decimal"></label>
+        <label id="f-freq"><span>Frequência (Hz)</span><input id="freq" autocomplete="off"></label>
+        <p id="value-help" aria-live="polite"></p>
+      </div>
+      <div id="about"></div>
+      <div class="edit">
+        <button type="button" id="toggle" data-do="toggle"></button>
+        <button type="button" id="rotate" data-do="rotate">Girar peça</button>
+        <button type="button" id="delete" data-do="delete">Apagar</button>
+      </div>
     </aside>
-  </main>
+
+    <nav id="tools" aria-label="Ferramentas"></nav>
+  </div>
   <script type="module" src="./src/ui/main.ts"></script>
 </body>
 </html>

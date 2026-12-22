@@ -1,5 +1,6 @@
 import { solve, transient } from "./solve.ts";
 import { GROUND, type Component, type Solution } from "./types.ts";
+import { formatValue } from "./units.ts";
 
 export interface Finding {
   level: "erro" | "aviso";
@@ -45,8 +46,6 @@ function makeSets() {
   };
 }
 
-const mA = (amps: number) => `${(amps * 1000).toFixed(1).replace(".", ",")} mA`;
-const num = (x: number) => String(Number(x.toPrecision(3))).replace(".", ",");
 
 /** Problemas de montagem, visíveis antes de simular. */
 export function inspect(parts: Component[]): Finding[] {
@@ -117,8 +116,8 @@ export function review(parts: Component[], solution: Solution, alternating = fal
           level: "erro",
           code: "potencia",
           ids: [c.id],
-          message: `${c.id} dissipa ${num(p)} W e aguenta ${num(rating)} W: vai queimar.`,
-          fix: `Use um resistor de pelo menos ${num(p * 2)} W ou aumente a resistência.`,
+          message: `${c.id} dissipa ${formatValue(p, "W")} e aguenta ${formatValue(rating, "W")}: vai queimar.`,
+          fix: `Use um resistor de pelo menos ${formatValue(p * 2, "W")} ou aumente a resistência.`,
         });
       }
     }
@@ -129,15 +128,17 @@ export function review(parts: Component[], solution: Solution, alternating = fal
           level: "erro",
           code: "led-corrente",
           ids: [c.id],
-          message: `${c.id} recebe ${mA(i)}, acima do limite de 20 mA.`,
-          fix: `Coloque em série um resistor de cerca de ${num(needed)} ohms para ficar em 10 mA.`,
+          message: `${c.id} recebe ${formatValue(i, "A")}, acima do limite de 20 mA.`,
+          fix: `Coloque em série um resistor de cerca de ${formatValue(needed, "Ω")} para ficar em 10 mA.`,
         });
       } else if (v < -0.1 && !alternating) {
         found.push({ level: "aviso", code: "led-invertido", ids: [c.id], message: `${c.id} está invertido e não acende.`, fix: "Troque os terminais de lugar." });
       }
     }
   }
-  return found;
+  // O LED queimando vem primeiro: é o conserto que também pode aliviar o resistor.
+  const first = (f: Finding) => (f.code === "led-corrente" ? 0 : 1);
+  return found.sort((a, b) => first(a) - first(b));
 }
 
 export interface Repair {
@@ -160,11 +161,14 @@ export function repair(parts: Component[], solution: Solution, finding: Finding)
     const supply = Math.max(0, ...parts.filter((c) => c.kind === "V" || c.kind === "AC").map((c) => Math.abs(c.value)));
     if (!series) return null;
     const value = nextE12(Math.max(1, (supply - target.value) / 0.01));
-    return value > series.value ? { id: series.id, patch: { value }, label: `Consertar: ${series.id} passa a ${num(value)} ohms` } : null;
+    return value > series.value ? { id: series.id, patch: { value }, label: `Consertar: ${series.id} passa a ${formatValue(value, "Ω")}` } : null;
   }
   if (finding.code === "potencia") {
+    // Trocar só a potência esconderia o defeito: o LED em série continuaria queimando.
+    const amps = Math.abs(solution.parts[target.id].i);
+    if (parts.some((c) => c.kind === "LED" && solution.parts[c.id].i > 0.02 && Math.abs(solution.parts[c.id].i - amps) < amps * 1e-3)) return null;
     const rating = RATINGS.find((w) => w >= solution.parts[target.id].p * 2);
-    return rating ? { id: target.id, patch: { rating }, label: `Consertar: usar ${target.id} de ${num(rating)} W` } : null;
+    return rating ? { id: target.id, patch: { rating }, label: `Consertar: usar ${target.id} de ${formatValue(rating, "W")}` } : null;
   }
   return null;
 }

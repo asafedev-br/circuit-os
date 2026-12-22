@@ -44,7 +44,7 @@ describe("placa", () => {
     for (const [key, { board }] of Object.entries(EXAMPLES)) {
       const { findings, solution } = analyze(netlist(board).parts);
       expect(solution).not.toBeNull();
-      expect(findings.map((f) => f.code)).toEqual(key === "erro" ? ["potencia", "led-corrente"] : []);
+      expect(findings.map((f) => f.code)).toEqual(key === "erro" ? ["led-corrente", "potencia"] : []);
     }
   });
   it("nomeia em sequência", () => {

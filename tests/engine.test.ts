@@ -128,11 +128,15 @@ describe("conserto de um clique", () => {
 
   it("troca o resistor em série e os dois erros somem", () => {
     const parts = circuit(10);
-    const [power, led] = fixes(parts);
-    expect(power).toMatchObject({ id: "R1", patch: { rating: 10 } });
+    const [led, power] = fixes(parts);
+    expect(power).toBeNull();
     expect(led).toMatchObject({ id: "R1", patch: { value: 820 } });
     Object.assign(parts[1], led!.patch);
     expect(analyze(parts).findings).toEqual([]);
+  });
+
+  it("oferece trocar a potência quando não há LED queimando", () => {
+    expect(fixes([circuit(10)[0], { id: "R1", kind: "R", a: "in", b: "0", value: 100 }])).toEqual([{ id: "R1", patch: { rating: 2 }, label: "Consertar: usar R1 de 2 W" }]);
   });
 
   it("não inventa conserto sem resistor em série ou sem peça", () => {
