@@ -95,9 +95,12 @@ export function inspect(parts: Component[]): Finding[] {
   }
 
   const degree = new Map<string, string[]>();
+  // O cursor solto do potenciômetro é uso normal (resistência variável).
   for (const c of parts) for (const n of [c.a, c.b, ...(c.c === undefined ? [] : [c.c])]) degree.set(n, [...(degree.get(n) ?? []), c.id]);
   for (const [node, ids] of degree) {
-    if (ids.length === 1 && node !== GROUND) {
+    // Potenciômetro como resistência variável: o cursor ou uma das pontas pode ficar solto.
+    const spare = parts.some((c) => c.kind === "POT" && [c.a, c.b, c.c].includes(node) && [c.a, c.b, c.c].filter((n) => n === GROUND || degree.get(n!)!.length > 1).length === 2);
+    if (ids.length === 1 && node !== GROUND && !spare) {
       add("aviso", "solto", ids, `Um terminal de ${ids[0]} está solto.`, "Ligue o terminal ou remova o componente.");
     }
   }
@@ -107,7 +110,7 @@ export function inspect(parts: Component[]): Finding[] {
   for (const c of parts) {
     if (c.kind === "OP") dc.join(c.a, GROUND);
     else if (c.kind !== "C" && c.kind !== "I" && !(c.kind === "S" && !c.value)) dc.join(c.a, c.b);
-    if (isTransistor(c.kind)) dc.join(c.c!, c.b);
+    if (isTransistor(c.kind) || c.kind === "POT") dc.join(c.c!, c.b);
   }
   const floating = parts.filter((c) => c.kind === "I" && dc.find(c.a) !== dc.find(c.b));
   if (floating.length > 0) {
@@ -143,6 +146,13 @@ function checkLimits(c: Component, { v, i, p, vmin, iavg, ib }: Reading, alterna
     }
     if (volts > limit(c, "vmax")) add("erro", "tensao", `${c.id} fica com ${formatValue(volts, "V")} e aguenta ${formatValue(limit(c, "vmax"), "V")}.`, "Baixe a tensão ou use um transistor de tensão maior.");
     if (Math.abs(p) > limit(c, "pmax")) add("erro", "potencia-peca", `${c.id} dissipa ${formatValue(Math.abs(p), "W")} e aguenta ${formatValue(limit(c, "pmax"), "W")}: vai queimar.`, "Aumente a resistência no coletor ou leve o transistor à saturação.");
+  }
+  if (c.kind === "VM" && volts > limit(c, "vmax")) add("erro", "tensao", `${c.id} recebe ${formatValue(volts, "V")} e mede até ${formatValue(limit(c, "vmax"), "V")}.`, "Use uma fonte menor.");
+  if (c.kind === "AM" && amps > limit(c, "imax")) {
+    add("erro", "amperimetro", `${c.id} recebe ${formatValue(amps, "A")} e queima o fusível interno.`, "Amperímetro vai em série com a carga, nunca direto na fonte.");
+  }
+  if (c.kind === "POT" && Math.abs(p) > limit(c, "pmax")) {
+    add("erro", "potencia-peca", `${c.id} dissipa ${formatValue(Math.abs(p), "W")} e aguenta ${formatValue(limit(c, "pmax"), "W")}: vai queimar.`, "Aumente a resistência em série ou use um potenciômetro de valor maior.");
   }
   if (c.kind === "OP" && amps > limit(c, "imax")) {
     add("aviso", "corrente", `A saída de ${c.id} entrega ${formatValue(amps, "A")}, acima de ${formatValue(limit(c, "imax"), "A")}.`, "Aumente a resistência da carga e da realimentação.");

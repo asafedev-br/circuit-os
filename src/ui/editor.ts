@@ -106,7 +106,7 @@ function initTools() {
     ["ground", "Terra", "g", '<path d="M40 2v16M24 18h32M30 27h20M36 36h8"/>'],
     ...(Object.keys(INFO) as Kind[]).map((k): [Tool, string, string, string] => [k, INFO[k].name, INFO[k].key, `<g transform="${hasThree(k) ? "translate(20 20) scale(.5)" : "translate(0 20)"}">${SYMBOL[k]}</g>`]),
   ];
-  const SHORT: Partial<Record<Tool, string>> = { V: "Fonte V", I: "Fonte I", AC: "Senoide", SQ: "Pulso", ZD: "Zener", OP: "Amp-op", NPN: "NPN", PNP: "PNP", LDR: "LDR", NTC: "NTC" };
+  const SHORT: Partial<Record<Tool, string>> = { V: "Fonte V", I: "Fonte I", AC: "Senoide", SQ: "Pulso", ZD: "Zener", OP: "Amp-op", POT: "Potenc.", VM: "Voltím.", AM: "Amperím.", NPN: "NPN", PNP: "PNP", LDR: "LDR", NTC: "NTC" };
   for (const [id, name, key, art] of tools) {
     const button = document.createElement("button");
     button.type = "button";

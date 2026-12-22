@@ -60,13 +60,14 @@ function drawSpecs(part: Part | null) {
 function setLimit(id: string, spec: Spec, input: HTMLInputElement) {
   const part = state.board.parts.find((p) => p.id === id);
   const value = parseValue(input.value.replace("%", ""));
-  if (!part || !(value > 0) || (spec.unit === "%" && !SERIES.includes(value))) {
+  if (!part || !(spec.key === "pos" ? value >= 0 && value <= 100 : value > 0) || (spec.key === "tol" && !SERIES.includes(value))) {
     input.setAttribute("aria-invalid", "true");
     $("value-help").classList.add("wrong");
-    $("value-help").textContent = spec.unit === "%" ? `Tolerâncias de catálogo: ${SERIES.join(", ").replaceAll(".", ",")} (%).` : "Não entendi esse número. Exemplos: 20m, 1,5.";
+    $("value-help").textContent = spec.key === "tol" ? `Tolerâncias de catálogo: ${SERIES.join(", ").replaceAll(".", ",")} (%).` : spec.key === "pos" ? "A posição vai de 0 a 100." : "Não entendi esse número. Exemplos: 20m, 1,5.";
     return;
   }
-  change(() => (part.limits = { ...part.limits, [spec.key]: value }));
+  // Na ponta do curso sobra um pouquinho de resistência; guardar zero quebraria o arquivo salvo.
+  change(() => (part.limits = { ...part.limits, [spec.key]: spec.key === "pos" ? Math.max(0.1, value) : value }));
 }
 
 function drawAbout(part: Part | null) {
@@ -112,7 +113,7 @@ export function drawProperties() {
     input.dataset.part = part?.id ?? "";
     input.removeAttribute("aria-invalid");
   }
-  $("value-label").textContent = kind && isTransistor(kind) ? "Ganho (β)" : `${kind === "OP" ? "Alimentação ±" : kind === "D" || kind === "LED" ? "Queda direta" : kind === "AC" || kind === "SQ" ? "Pico" : kind === "ZD" ? "Tensão zener" : kind === "LDR" ? "Luz" : kind === "NTC" ? "Temperatura" : kind === "FU" ? "Corrente do fusível" : "Valor"} (${info?.unit ?? ""})`;
+  $("value-label").textContent = kind && isTransistor(kind) ? "Ganho (β)" : `${kind === "OP" ? "Alimentação ±" : kind === "VM" || kind === "AM" ? "Resistência interna" : kind === "POT" ? "Resistência total" : kind === "D" || kind === "LED" ? "Queda direta" : kind === "AC" || kind === "SQ" ? "Pico" : kind === "ZD" ? "Tensão zener" : kind === "LDR" ? "Luz" : kind === "NTC" ? "Temperatura" : kind === "FU" ? "Corrente do fusível" : "Valor"} (${info?.unit ?? ""})`;
   $("value-help").classList.remove("wrong");
   $("value-help").textContent = part && kind !== "S" ? "Aceita 4k7, 10u, 0,5." : "";
   $("toggle").hidden = kind !== "S" || !state.selection;

@@ -3,7 +3,7 @@ import { netlist, parseBoard } from "../src/engine/board.ts";
 import { layout } from "../src/engine/protoboard.ts";
 import { analyze } from "../src/engine/diagnose.ts";
 import { EXAMPLES } from "../src/engine/examples.ts";
-import { solve, transient } from "../src/engine/solve.ts";
+import { solve, suggestDuration, transient } from "../src/engine/solve.ts";
 import type { Component, Kind } from "../src/engine/types.ts";
 
 const p = (id: string, kind: Kind, a: string, b: string, value: number, more: Partial<Component> = {}): Component => ({ id, kind, a, b, value, ...more });
@@ -69,6 +69,31 @@ describe("casos de borda", () => {
     const codes = (source: Component) => analyze([source, p("RC", "R", "v", "c", 1000), q("NPN", "c", "0", "v")]).findings.map((f) => f.code);
     expect(codes(p("AC1", "AC", "v", "0", 12, { freq: 60 }))).toContain("base");
     expect(codes(p("V1", "V", "v", "0", 100))).toContain("base");
+  });
+});
+
+describe("potenciômetro e aparelhos", () => {
+  const circuit = (pos: number) => analyze(netlist({ ...EXAMPLES.potenciometro.board, parts: EXAMPLES.potenciometro.board.parts.map((part) => (part.kind === "POT" ? { ...part, limits: { pos } } : part)) }).parts);
+
+  it("o cursor divide a tensão e os aparelhos leem", () => {
+    const middle = circuit(50).solution!.parts;
+    expect(middle.VM1.v).toBeCloseTo(4.5, 1);
+    expect(middle.AM1.i).toBeCloseTo(9 / 10000, 5);
+    expect(circuit(25).solution!.parts.VM1.v).toBeCloseTo(6.75, 1);
+    expect(circuit(50).findings).toEqual([]);
+  });
+
+  it("o voltímetro não muda o tempo do gráfico e uma ponta solta é permitida", () => {
+    const rc = [p("V1", "V", "a", "0", 5), p("R1", "R", "a", "b", 1000), p("C1", "C", "b", "0", 1e-6)];
+    expect(suggestDuration([...rc, p("VM1", "VM", "b", "0", 1e7)])).toBe(suggestDuration(rc));
+    expect(suggestDuration([p("V1", "V", "a", "0", 5), p("POT1", "POT", "a", "0", 10000, { c: "w" }), p("C1", "C", "w", "0", 1e-6)])).toBeGreaterThan(0.01);
+    const rheostat = [p("V1", "V", "a", "0", 5), p("POT1", "POT", "a", "solta", 1000, { c: "w" }), p("R1", "R", "w", "0", 1000)];
+    expect(analyze(rheostat).findings).toEqual([]);
+  });
+
+  it("amperímetro direto na fonte é acusado", () => {
+    const parts = [p("V1", "V", "a", "0", 9), p("AM1", "AM", "a", "0", 0.01)];
+    expect(analyze(parts).findings.map((f) => f.code)).toContain("amperimetro");
   });
 });
 

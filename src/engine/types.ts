@@ -1,17 +1,20 @@
 /** ZD zener, LA lâmpada, FU fusível, LDR, NTC, SQ onda quadrada, S chave, AC fonte senoidal, R resistor, V fonte de tensão, I fonte de corrente, C capacitor, L indutor, D diodo, LED. */
-export type Kind = "R" | "V" | "I" | "C" | "L" | "D" | "LED" | "S" | "AC" | "ZD" | "LA" | "FU" | "LDR" | "NTC" | "SQ" | "NPN" | "PNP" | "OP";
+export type Kind = "R" | "V" | "I" | "C" | "L" | "D" | "LED" | "S" | "AC" | "ZD" | "LA" | "FU" | "LDR" | "NTC" | "SQ" | "NPN" | "PNP" | "OP" | "POT" | "VM" | "AM";
 
-export const KINDS: Kind[] = ["R", "V", "I", "C", "L", "D", "LED", "S", "AC", "ZD", "LA", "FU", "LDR", "NTC", "SQ", "NPN", "PNP", "OP"];
+export const KINDS: Kind[] = ["R", "V", "I", "C", "L", "D", "LED", "S", "AC", "ZD", "LA", "FU", "LDR", "NTC", "SQ", "NPN", "PNP", "OP", "POT", "VM", "AM"];
 export const isTransistor = (kind: Kind) => kind === "NPN" || kind === "PNP";
 /** Peças com três terminais: transistores e amplificador operacional. */
-export const hasThree = (kind: Kind) => isTransistor(kind) || kind === "OP";
+export const hasThree = (kind: Kind) => isTransistor(kind) || kind === "OP" || kind === "POT";
+/** Fração da resistência do potenciômetro entre a ponta a e o cursor. */
+export const wiper = (limits?: Record<string, number>) => Math.min(99.9, Math.max(0.1, limits?.pos ?? 50)) / 100;
 /** Fontes que variam no tempo: as leituras passam a ser picos. */
 export const isPeriodic = (kind: Kind) => kind === "AC" || kind === "SQ";
 export const isVoltageSource = (kind: Kind) => kind === "V" || isPeriodic(kind);
 
 /** Resistência das peças que se comportam como resistor; nas outras, null. */
 export function resistance(c: { kind: Kind; value: number }): number | null {
-  if (c.kind === "R" || c.kind === "LA") return c.value;
+  // Voltímetro e amperímetro: o valor é a resistência interna do aparelho.
+  if (c.kind === "R" || c.kind === "LA" || c.kind === "VM" || c.kind === "AM") return c.value;
   if (c.kind === "FU") return 0.1;
   if (c.kind === "LDR") return 1e4 * (c.value / 10) ** -0.7; // value em lux: 10 kΩ a 10 lux
   if (c.kind === "NTC") return 1e4 * Math.exp(3950 * (1 / (c.value + 273.15) - 1 / 298.15)); // value em °C: 10 kΩ a 25 °C

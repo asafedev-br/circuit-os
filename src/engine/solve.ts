@@ -1,5 +1,5 @@
 import { solveLinear } from "./linear.ts";
-import { GROUND, isPeriodic, isTransistor, isVoltageSource, resistance, type Component, type Reading, type Solution } from "./types.ts";
+import { GROUND, isPeriodic, isTransistor, isVoltageSource, resistance, wiper, type Component, type Reading, type Solution } from "./types.ts";
 
 const VT = 0.025852; // tensão térmica a 27 °C
 const IDEALITY = 2;
@@ -125,6 +125,11 @@ export function solve(parts: Component[], step?: Step): Solution {
     for (const c of parts) {
       const ohms = resistance(c);
       if (ohms !== null) conductance(c, 1 / ohms);
+      else if (c.kind === "POT") {
+        const share = wiper(c.limits);
+        conductance({ ...c, b: c.c! }, 1 / (c.value * share));
+        conductance({ ...c, a: c.c! }, 1 / (c.value * (1 - share)));
+      }
       else if (isTransistor(c.kind)) {
         const s = sense(c);
         const [vbe, vbc] = bjt.get(c.id)!;
@@ -258,6 +263,14 @@ export function solve(parts: Component[], step?: Step): Solution {
       readings[c.id] = { v: Math.abs(v) < 1e-7 ? 0 : v, i: tidy(ic), ib: tidy(ib), p: tidy(v * ic + s * vbe * ib) };
       continue;
     }
+    if (c.kind === "POT") {
+      const share = wiper(c.limits);
+      const [top, bottom] = [nodes[c.a] - nodes[c.c!], nodes[c.c!] - nodes[c.b]];
+      const [upper, lower] = [top / (c.value * share), bottom / (c.value * (1 - share))];
+      const tidy = (x: number) => (Math.abs(x) < 1e-10 ? 0 : x);
+      readings[c.id] = { v: Math.abs(v) < 1e-7 ? 0 : v, i: tidy(upper), p: tidy(top * upper + bottom * lower) };
+      continue;
+    }
     if (ohms !== null) i = v / ohms;
     else if (c.kind === "I") i = c.value;
     else if (c.kind === "S") i = c.value ? v * 1e3 : 0;
@@ -302,9 +315,13 @@ export function transient(parts: Component[], duration: number, steps = 500): Sa
   return samples;
 }
 
+/** Resistências que mandam na constante de tempo: os aparelhos de medida ficam de fora. */
+const loads = (parts: Component[]) =>
+  parts.filter((c) => c.kind !== "VM" && c.kind !== "AM").map((c) => (c.kind === "POT" ? c.value : resistance(c))).filter((r): r is number => r !== null);
+
 /** Menor constante de tempo, estimada com o menor resistor. Sem C nem L, não há limite. */
 function fastestConstant(parts: Component[]): number {
-  const resistors = parts.map(resistance).filter((r): r is number => r !== null);
+  const resistors = loads(parts);
   const low = Math.min(...resistors), high = resistors.reduce((sum, r) => sum + r, 0);
   const taus = parts
     .filter((c) => c.kind === "C" || c.kind === "L")
@@ -319,7 +336,7 @@ function fastestConstant(parts: Component[]): number {
 export function suggestDuration(parts: Component[]): number {
   const frequencies = parts.filter((c) => isPeriodic(c.kind)).map((c) => c.freq ?? 60);
   if (frequencies.length) return 5 / Math.min(...frequencies);
-  const ohms = parts.reduce((sum, c) => sum + (resistance(c) ?? 0), 0) || 1;
+  const ohms = loads(parts).reduce((sum, r) => sum + r, 0) || 1;
   const taus = parts.filter((c) => c.kind === "C" || c.kind === "L").map((c) => (c.kind === "C" ? ohms * c.value : c.value / ohms));
   return taus.length ? Number((5 * Math.max(...taus)).toPrecision(2)) : 0.005;
 }

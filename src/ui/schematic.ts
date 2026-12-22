@@ -1,6 +1,6 @@
 /** Desenho do esquema: trilhas, peças, cursor e enquadramento. */
 import { axis, fit, netlist, onWire, route, terminals, type Part, type Point } from "../engine/board.ts";
-import { hasThree, isTransistor, type Kind } from "../engine/types.ts";
+import { hasThree, isTransistor, wiper, type Kind } from "../engine/types.ts";
 import { formatValue } from "../engine/units.ts";
 import { $, boardEl } from "./dom.ts";
 import { CELL, COLS, ROWS, px, same } from "./geometry.ts";
@@ -151,11 +151,15 @@ export function drawBoard() {
     // Peça com erro tem um anel em volta: o nome sai de cima dele.
     const ringed = flagged.get(part.id) === "erro";
     const tx = mid[0] * CELL + (vertical ? (three ? 60 : part.kind === "LED" ? 33 : ringed ? 30 : 24) : 0);
-    const ty = mid[1] * CELL + (vertical ? -2 : three ? -60 : part.kind === "LED" ? -33 : ringed ? -28 : -26);
+    const ty = mid[1] * CELL + (vertical ? -2 : part.kind === "POT" ? (part.turn === 2 ? -34 : 34) : three ? -60 : part.kind === "LED" ? -33 : ringed ? -28 : -26);
     const value =
       part.kind === "S" ? (part.value ? "fechada" : "aberta")
       : part.kind === "AC" || part.kind === "SQ" ? `${formatValue(part.value, "V")} ${formatValue(part.freq ?? 60, "Hz")}`
       : isTransistor(part.kind) ? `β ${part.value}`
+      : part.kind === "POT" ? `${formatValue(part.value, "Ω")} ${Math.round(wiper(part.limits) * 100)}%`
+      // Os aparelhos mostram a própria leitura.
+      : part.kind === "VM" ? (reading ? formatValue(Math.abs(reading.v), "V") : "")
+      : part.kind === "AM" ? (reading ? formatValue(Math.abs(reading.i), "A") : "")
       : part.kind === "OP" ? `±${formatValue(part.value, "V")}`
       : part.kind === "NTC" ? `${part.value} °C`
       : part.kind === "LDR" ? `${part.value} lux`
@@ -163,11 +167,13 @@ export function drawBoard() {
       : part.kind === "D" || part.kind === "LED" ? ""
       : formatValue(part.value, unit(part.kind));
     const beside = isTransistor(part.kind) && !vertical;
+    // No potenciômetro deitado de lado, o nome fica do lado oposto ao cursor.
+    const away = part.kind === "POT" && part.turn === 1 ? mid[0] * CELL - 74 : tx;
     out.push(
       beside
         ? `<text x="${a[0] * CELL + (part.turn === 0 ? 24 : -24)}" y="${a[1] * CELL - 26}">${part.id}<tspan x="${a[0] * CELL + (part.turn === 0 ? 24 : -24)}" dy="1.25em" class="val">${value}</tspan></text>`
         : vertical
-        ? `<text x="${tx}" y="${ty + (value ? 0 : 7)}" class="side">${part.id}<tspan x="${tx}" dy="1.25em">${value}</tspan></text>`
+        ? `<text x="${away}" y="${ty + (value ? 0 : 7)}" class="side">${part.id}<tspan x="${away}" dy="1.25em">${value}</tspan></text>`
         : `<text x="${tx}" y="${ty}">${part.id} <tspan class="val">${value}</tspan></text>`,
     );
     for (const [x, y] of terminals(part)) out.push(`<circle class="pad" cx="${x * CELL}" cy="${y * CELL}" r="4.5"/>`);

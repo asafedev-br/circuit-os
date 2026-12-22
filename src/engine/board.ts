@@ -44,7 +44,9 @@ export function terminals(part: Pick<Part, "kind" | "at" | "turn">): Point[] {
   if (!hasThree(part.kind)) return [start, end];
   const [dx, dy] = DIRECTIONS[part.turn];
   const side = ([x, y]: Point, n: number): Point => [x - dy * n, y + dx * n];
-  if (!isTransistor(part.kind)) return [end, side(start, 2), side(start, -2)];
+  // Potenciômetro: as duas pontas no eixo e o cursor saindo do meio.
+  if (part.kind === "POT") return [start, end, side([(start[0] + end[0]) / 2, (start[1] + end[1]) / 2], -2)];
+  if (part.kind === "OP") return [end, side(start, 2), side(start, -2)];
   // No PNP o emissor fica em cima, como nos esquemas.
   const up = part.kind === "NPN" ? -2 : 2;
   return [side(end, up), side(end, -up), start];

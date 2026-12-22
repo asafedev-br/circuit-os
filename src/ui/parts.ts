@@ -172,11 +172,23 @@ function extra(kind: "LA" | "FU" | "LDR" | "NTC" | "ZD", mid: number, cy: number
   return box(mid - 16, y - 8, 32, 16, 7, "#e06a2c", ' stroke="#8a3a10"') + box(mid + dir * 8 - 2.5, y - 8, 5, 16, 0, "#15181f") + roll(mid - 14, y - 7, 28, 14);
 }
 
+/** Aparelho de medida de encaixar na placa: visor com a leitura. */
+function meter(mid: number, cy: number, kind: "VM" | "AM", reading: string): string {
+  return box(mid - 30, cy - 52, 60, 42, 5, "#e0a020", ' stroke="#8a5f0c"') + box(mid - 25, cy - 47, 50, 20, 2, "#0c1a12") +
+    `<text x="${mid}" y="${cy - 33}" class="mark" style="font-size:11px;fill:#7dffa8">${reading}</text>` +
+    `<text x="${mid}" y="${cy - 14}" class="mark" style="fill:#2a1c00">${kind === "VM" ? "V" : "A"}</text>`;
+}
+
 /** Transistor TO-92: corpo preto com a frente chata. Amplificador: chip visto em perspectiva. */
 function three(part: Placed, xs: number[], cy: number): string {
   const [left, , right] = [...xs].sort((p, q) => p - q);
   const mid = (left + right) / 2;
   const legs = xs.map((x) => wireLeg(`M${x} ${cy}Q${mid + (x - mid) * 0.3} ${cy - 4} ${mid + (x - mid) * 0.3} ${cy - 16}`)).join("");
+  if (part.kind === "POT") {
+    const angle = (((part.limits?.pos ?? 50) / 100) * 270 - 135) * (Math.PI / 180);
+    return xs.map((x) => wireLeg(`M${x} ${cy}V${cy - 20}`)).join("") + box(left - 7, cy - 50, right - left + 14, 36, 4, "#2560b8", ' stroke="#0d2f66"') +
+      dot(mid, cy - 32, 13, "#e8ebf0", ' stroke="#6d7684"') + line(`M${mid} ${cy - 32}l${(10 * Math.sin(angle)).toFixed(1)} ${(-10 * Math.cos(angle)).toFixed(1)}`, "#1d2026", 3);
+  }
   if (part.kind === "OP") {
     const pins = xs.map((x) => wireLeg(`M${x} ${cy}V${cy - 22}`)).join("");
     return pins + box(left - 9, cy - 46, right - left + 18, 12, 3, "#343b48") + box(left - 9, cy - 36, right - left + 18, 22, 3, "#15181f", ' stroke="#05070a"') +
@@ -196,6 +208,8 @@ export function drawPart(part: Placed, xa: number, xb: number, cy: number, solut
   const value =
     part.kind === "S" ? (part.value ? "fechada" : "aberta")
     : part.kind === "NPN" || part.kind === "PNP" ? `β ${part.value}`
+    : part.kind === "VM" ? formatValue(Math.abs(solution?.parts[part.id]?.v ?? 0), "V")
+    : part.kind === "AM" ? formatValue(Math.abs(solution?.parts[part.id]?.i ?? 0), "A")
     : part.kind === "OP" ? `±${formatValue(part.value, "V")}`
     : formatValue(part.value, INFO[part.kind].unit);
   const half = Math.min(29, span / 2 - 10);
@@ -210,13 +224,14 @@ export function drawPart(part: Placed, xa: number, xb: number, cy: number, solut
     : part.kind === "FU" || part.kind === "ZD" ? bent(xa, xb, cy, cy - 24, 14) + extra(part.kind, mid, cy, dir, false)
     : part.kind === "LA" || part.kind === "LDR" || part.kind === "NTC"
       ? straight(xa, xb, cy, cy - 18, 5) + extra(part.kind, mid, cy, dir, part.kind === "LA" && Math.abs(solution?.parts[part.id]?.p ?? 0) > 0.05)
+    : part.kind === "VM" || part.kind === "AM" ? straight(xa, xb, cy, cy - 12, 14) + meter(mid, cy, part.kind, value)
     : straight(xa, xb, cy, cy - 10, 14) + moduleSource(mid, cy, dir, part.kind as "V");
 
   // Serigrafia: a polaridade no chão da placa, ao lado das ilhas.
   const silk = (d: string) => `<path d="${d}" fill="none" style="stroke:var(--silk)" stroke-width="1.4"/>`;
   const pin = (x: number, name: string) => `<text x="${x - 13}" y="${cy + 17}" class="mark">${name}</text>`;
   const print =
-    xc !== undefined ? (part.kind === "OP" ? pin(xc, "−") + pin(xb, "+") + pin(xa, "S") : pin(xa, "C") + pin(xc, "B") + pin(xb, "E"))
+    xc !== undefined ? (part.kind === "OP" ? pin(xc, "−") + pin(xb, "+") + pin(xa, "S") : part.kind === "POT" ? pin(xa, "1") + pin(xc, "2") + pin(xb, "3") : pin(xa, "C") + pin(xc, "B") + pin(xb, "E"))
     : part.kind === "LED" || part.kind === "D" || (part.kind === "C" && part.value >= 1e-6) ? silk(`M${xa - 15} ${cy}h6M${xa - 12} ${cy - 3}v6`)
     // Marcas universais: 0 do lado aberto, I do lado fechado.
     : part.kind === "S" ? silk(`${ring(mid - 9, cy + 9, 2.6)}M${mid + 9} ${cy + 6}v6`)

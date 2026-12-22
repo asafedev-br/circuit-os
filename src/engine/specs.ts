@@ -2,7 +2,7 @@
 import type { Component, Kind } from "./types.ts";
 
 export interface Spec {
-  key: "tol" | "imax" | "vmax" | "vr" | "pmax";
+  key: "tol" | "imax" | "vmax" | "vr" | "pmax" | "pos";
   label: string;
   unit: string;
   /** Valor típico de uma peça comum de bancada. */
@@ -35,6 +35,9 @@ export const SPECS: Record<Kind, Spec[]> = {
   NPN: [imax(0.2, "Corrente de coletor máxima"), vmax(40), pmax(0.5)], // 2N2222 e BC547, por baixo
   PNP: [imax(0.2, "Corrente de coletor máxima"), vmax(40), pmax(0.5)],
   OP: [imax(0.025, "Corrente de saída máxima")],
+  POT: [{ key: "pos", label: "Posição do cursor", unit: "%", value: 50 }, pmax(0.25)],
+  VM: [vmax(600)],
+  AM: [imax(10, "Corrente máxima")],
 };
 
 export function limit(part: Pick<Component, "kind" | "limits">, key: Spec["key"]): number {

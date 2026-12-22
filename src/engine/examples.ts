@@ -28,6 +28,13 @@ const inverting: Board = {
   grounds: [[6, 14]],
 };
 
+/** Potenciômetro dividindo a tensão, com os aparelhos de medida. */
+const divider: Board = {
+  parts: [part("V1", "V", [6, 8], 1, 9), part("AM1", "AM", [8, 6], 0, 0.01), part("POT1", "POT", [18, 8], 1, 10000), part("VM1", "VM", [22, 10], 1, 1e7)],
+  wires: [wire([6, 8], [6, 6]), wire([6, 6], [8, 6]), wire([12, 6], [18, 6]), wire([18, 6], [18, 8]), wire([18, 12], [18, 14]), wire([20, 10], [22, 10]), wire([22, 14], [6, 14]), wire([6, 14], [6, 12])],
+  grounds: [[6, 14]],
+};
+
 export const EXAMPLES: Record<string, { name: string; board: Board; duration: number }> = {
   led: { name: "LED com resistor", duration: 0.005, board: loop(5, part("R1", "R", [10, 6], 0, 330), part("LED1", "LED", [20, 8], 1, 2)) },
   divisor: { name: "Divisor de tensão", duration: 0.005, board: loop(12, part("R1", "R", [10, 6], 0, 1000), part("R2", "R", [20, 8], 1, 2200)) },
@@ -35,6 +42,7 @@ export const EXAMPLES: Record<string, { name: string; board: Board; duration: nu
   rl: { name: "Corrente no indutor (RL)", duration: 0.005, board: loop(10, part("R1", "R", [10, 6], 0, 1000), part("L1", "L", [20, 8], 1, 1)) },
   senoide: { name: "Filtro passa-baixa (senoide)", duration: 0.005, board: loop(5, part("R1", "R", [10, 6], 0, 1000), part("C1", "C", [20, 8], 1, 1e-7), { kind: "AC", id: "AC1", freq: 1000 }) },
   zener: { name: "Zener estabilizando em 5,1 V", duration: 0.005, board: loop(9, part("R1", "R", [10, 6], 0, 470), part("ZD1", "ZD", [20, 12], 3, 5.1)) },
+  potenciometro: { name: "Potenciômetro e aparelhos de medida", duration: 0.005, board: divider },
   transistor: { name: "Transistor como chave", duration: 0.005, board: transistorSwitch },
   ampop: { name: "Amplificador inversor (amp-op)", duration: 0.005, board: inverting },
   chave: { name: "Chave e LED", duration: 0.005, board: loop(5, part("S1", "S", [10, 6], 0, 1), part("LED1", "LED", [20, 8], 1, 2), {}, 330) },
