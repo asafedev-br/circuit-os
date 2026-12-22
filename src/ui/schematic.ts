@@ -1,6 +1,6 @@
 /** Desenho do esquema: trilhas, peças, cursor e enquadramento. */
-import { fit, netlist, onWire, route, terminals, type Part, type Point } from "../engine/board.ts";
-import type { Kind } from "../engine/types.ts";
+import { axis, fit, netlist, onWire, route, terminals, type Part, type Point } from "../engine/board.ts";
+import { hasThree, isTransistor, type Kind } from "../engine/types.ts";
 import { formatValue } from "../engine/units.ts";
 import { $, boardEl } from "./dom.ts";
 import { CELL, COLS, ROWS, px, same } from "./geometry.ts";
@@ -121,7 +121,8 @@ export function drawBoard() {
   drawTraces(out, color);
 
   state.board.parts.forEach((part, i) => {
-    const [a, b] = terminals(part);
+    const [a, b] = axis(part);
+    const three = hasThree(part.kind);
     const active = state.selection?.type === "part" && state.selection.index === i;
     const reading = solution?.parts[part.id];
     const classes = ["part", active ? "selected" : "", flagged.get(part.id) ?? ""].join(" ");
@@ -131,7 +132,7 @@ export function drawBoard() {
     out.push(`<g class="${classes}" data-part="${i}">`);
     out.push(`<path class="hit wide" d="M${px(a)}L${px(b)}"/>`);
     // O LED tem setas que saem do símbolo: o contorno dele é mais folgado.
-    const pad = part.kind === "LED" ? 26 : 20;
+    const pad = three ? 52 : part.kind === "LED" ? 26 : 20;
     const outline = (name: string) => `<rect class="${name}" x="${Math.min(a[0], b[0]) * CELL - (a[0] === b[0] ? pad : 8)}" y="${Math.min(a[1], b[1]) * CELL - (a[1] === b[1] ? pad : 8)}" width="${Math.abs(b[0] - a[0]) * CELL + (a[0] === b[0] ? pad * 2 : 16)}" height="${Math.abs(b[1] - a[1]) * CELL + (a[1] === b[1] ? pad * 2 : 16)}" rx="3"/>`;
     if (active) out.push(outline("courtyard"));
     const [cx, cy] = [mid[0] * CELL, mid[1] * CELL];
@@ -140,7 +141,7 @@ export function drawBoard() {
     if (lit) out.push(`<path class="lamp" transform="translate(${a[0] * CELL} ${a[1] * CELL}) rotate(${part.turn * 90})" d="M30-11 50 0 30 11Z"/>`);
     if (warm) out.push(`<circle class="glow" cx="${cx}" cy="${cy}" r="24"/><circle class="glow" cx="${cx}" cy="${cy}" r="16"/>`);
     out.push(partMarkup(part, `class="symbol"`));
-    if (reading && Math.abs(reading.i) > 1e-7 && !state.report.alternating) {
+    if (!three && reading && Math.abs(reading.i) > 1e-7 && !state.report.alternating) {
       // Seta no terminal de entrada, apontando no sentido da corrente.
       const [from, to] = reading.i > 0 ? [a, b] : [b, a];
       const angle = (Math.atan2(to[1] - from[1], to[0] - from[0]) * 180) / Math.PI;
@@ -149,22 +150,27 @@ export function drawBoard() {
     const vertical = part.turn % 2 === 1;
     // Peça com erro tem um anel em volta: o nome sai de cima dele.
     const ringed = flagged.get(part.id) === "erro";
-    const tx = mid[0] * CELL + (vertical ? (part.kind === "LED" ? 33 : ringed ? 30 : 24) : 0);
-    const ty = mid[1] * CELL + (vertical ? -2 : part.kind === "LED" ? -33 : ringed ? -28 : -26);
+    const tx = mid[0] * CELL + (vertical ? (three ? 60 : part.kind === "LED" ? 33 : ringed ? 30 : 24) : 0);
+    const ty = mid[1] * CELL + (vertical ? -2 : three ? -60 : part.kind === "LED" ? -33 : ringed ? -28 : -26);
     const value =
       part.kind === "S" ? (part.value ? "fechada" : "aberta")
       : part.kind === "AC" || part.kind === "SQ" ? `${formatValue(part.value, "V")} ${formatValue(part.freq ?? 60, "Hz")}`
+      : isTransistor(part.kind) ? `β ${part.value}`
+      : part.kind === "OP" ? `±${formatValue(part.value, "V")}`
       : part.kind === "NTC" ? `${part.value} °C`
       : part.kind === "LDR" ? `${part.value} lux`
       // A queda do diodo é um parâmetro, não uma medição: fica só no painel da peça.
       : part.kind === "D" || part.kind === "LED" ? ""
       : formatValue(part.value, unit(part.kind));
+    const beside = isTransistor(part.kind) && !vertical;
     out.push(
-      vertical
+      beside
+        ? `<text x="${a[0] * CELL + (part.turn === 0 ? 24 : -24)}" y="${a[1] * CELL - 26}">${part.id}<tspan x="${a[0] * CELL + (part.turn === 0 ? 24 : -24)}" dy="1.25em" class="val">${value}</tspan></text>`
+        : vertical
         ? `<text x="${tx}" y="${ty + (value ? 0 : 7)}" class="side">${part.id}<tspan x="${tx}" dy="1.25em">${value}</tspan></text>`
         : `<text x="${tx}" y="${ty}">${part.id} <tspan class="val">${value}</tspan></text>`,
     );
-    for (const [x, y] of [a, b]) out.push(`<circle class="pad" cx="${x * CELL}" cy="${y * CELL}" r="4.5"/>`);
+    for (const [x, y] of terminals(part)) out.push(`<circle class="pad" cx="${x * CELL}" cy="${y * CELL}" r="4.5"/>`);
     out.push(`</g>`);
   });
 

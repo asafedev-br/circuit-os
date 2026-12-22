@@ -151,7 +151,7 @@ export function drawPart(part: Placed, xa: number, xb: number, cy: number, solut
     : part.kind === "S" ? slide(mid, cy, !!part.value)
     : part.kind === "LA" || part.kind === "FU" || part.kind === "LDR" || part.kind === "NTC" || part.kind === "ZD"
       ? extra(part.kind, mid, cy, dir, part.kind === "LA" && Math.abs(solution?.parts[part.id]?.p ?? 0) > 0.05)
-    : moduleSource(mid, cy, dir, part.kind);
+    : moduleSource(mid, cy, dir, part.kind as "V") // as de três terminais não chegam à placa;
 
   // Pegada em serigrafia: o contorno de cada peça e a marca de polaridade, sem tocar nas ilhas.
   const silk = (d: string) => `<path d="${d}" fill="none" style="stroke:var(--silk)" stroke-width="1.2"/>`;

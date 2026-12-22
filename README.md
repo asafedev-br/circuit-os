@@ -8,6 +8,7 @@ Monte um circuito no navegador, veja tensões e correntes e receba um diagnósti
 
 ## O que faz
 
+- **Transistor NPN e PNP** (Ebers-Moll) e **amplificador operacional** com saturação na alimentação: chave, amplificador, comparador e oscilador. Essas três ainda só aparecem no Esquema.
 - Vista **Placa**: o mesmo circuito montado como uma placa de circuito impresso, com as peças, as trilhas e a serigrafia.
 - Botão giratório para mudar o valor da peça, e faixas de cor do resistor com os nomes.
 - Editor em grade: resistor, fonte de tensão e de corrente, capacitor, indutor, diodo, zener, LED, lâmpada, fusível, LDR, termistor NTC, chave, fonte senoidal, onda quadrada, fio e terra.

@@ -32,6 +32,9 @@ export const SPECS: Record<Kind, Spec[]> = {
   LDR: [pmax(0.1)],
   NTC: [pmax(0.25)],
   SQ: [imax(1, "Corrente que a fonte entrega")],
+  NPN: [imax(0.2, "Corrente de coletor máxima"), vmax(40), pmax(0.5)], // 2N2222 e BC547, por baixo
+  PNP: [imax(0.2, "Corrente de coletor máxima"), vmax(40), pmax(0.5)],
+  OP: [imax(0.025, "Corrente de saída máxima")],
 };
 
 export function limit(part: Pick<Component, "kind" | "limits">, key: Spec["key"]): number {

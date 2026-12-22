@@ -1,5 +1,5 @@
 /** Ferramentas e gestos de edição: colocar, mover, girar, apagar, e o teclado. */
-import { fit, netlist, nextId, route, terminals, type Point } from "../engine/board.ts";
+import { axis, fit, netlist, nextId, route, terminals, type Point } from "../engine/board.ts";
 import { $, boardEl, protoEl } from "./dom.ts";
 import { CELL, clamp, same } from "./geometry.ts";
 import { probe } from "./probe.ts";
@@ -7,7 +7,7 @@ import { sizeProto } from "./proto.ts";
 import { drawBoard, frame } from "./schematic.ts";
 import { change, history, select, state, store, undo, update, type Tool } from "./state.ts";
 import { INFO, SYMBOL } from "./symbols.ts";
-import type { Kind } from "../engine/types.ts";
+import { hasThree, type Kind } from "../engine/types.ts";
 
 export function setView(next: typeof state.view) {
   state.view = next;
@@ -47,10 +47,10 @@ function rotate() {
     return;
   }
   change(() => {
-    const [a, b] = terminals(part);
+    const [a, b] = axis(part);
     const mid: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     part.turn = (part.turn + 1) % 4;
-    const [start, end] = terminals({ ...part, at: [0, 0] });
+    const [start, end] = axis({ ...part, at: [0, 0] });
     part.at = fit([mid[0] - (start[0] + end[0]) / 2, mid[1] - (start[1] + end[1]) / 2], part.turn);
   });
 }
@@ -104,9 +104,9 @@ function initTools() {
     ["select", "Mover", "s", '<path d="M26 4v24l7-6 5 10 5-3-5-9h9z"/>'],
     ["wire", "Fio", "w", '<path d="M8 30h30V8h34"/>'],
     ["ground", "Terra", "g", '<path d="M40 2v16M24 18h32M30 27h20M36 36h8"/>'],
-    ...(Object.keys(INFO) as Kind[]).map((k): [Tool, string, string, string] => [k, INFO[k].name, INFO[k].key, `<g transform="translate(0 20)">${SYMBOL[k]}</g>`]),
+    ...(Object.keys(INFO) as Kind[]).map((k): [Tool, string, string, string] => [k, INFO[k].name, INFO[k].key, `<g transform="${hasThree(k) ? "translate(20 20) scale(.5)" : "translate(0 20)"}">${SYMBOL[k]}</g>`]),
   ];
-  const SHORT: Partial<Record<Tool, string>> = { V: "Fonte V", I: "Fonte I", AC: "Senoide", SQ: "Pulso", ZD: "Zener", LDR: "LDR", NTC: "NTC" };
+  const SHORT: Partial<Record<Tool, string>> = { V: "Fonte V", I: "Fonte I", AC: "Senoide", SQ: "Pulso", ZD: "Zener", OP: "Amp-op", NPN: "NPN", PNP: "PNP", LDR: "LDR", NTC: "NTC" };
   for (const [id, name, key, art] of tools) {
     const button = document.createElement("button");
     button.type = "button";

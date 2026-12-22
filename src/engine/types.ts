@@ -1,7 +1,10 @@
 /** ZD zener, LA lâmpada, FU fusível, LDR, NTC, SQ onda quadrada, S chave, AC fonte senoidal, R resistor, V fonte de tensão, I fonte de corrente, C capacitor, L indutor, D diodo, LED. */
-export type Kind = "R" | "V" | "I" | "C" | "L" | "D" | "LED" | "S" | "AC" | "ZD" | "LA" | "FU" | "LDR" | "NTC" | "SQ";
+export type Kind = "R" | "V" | "I" | "C" | "L" | "D" | "LED" | "S" | "AC" | "ZD" | "LA" | "FU" | "LDR" | "NTC" | "SQ" | "NPN" | "PNP" | "OP";
 
-export const KINDS: Kind[] = ["R", "V", "I", "C", "L", "D", "LED", "S", "AC", "ZD", "LA", "FU", "LDR", "NTC", "SQ"];
+export const KINDS: Kind[] = ["R", "V", "I", "C", "L", "D", "LED", "S", "AC", "ZD", "LA", "FU", "LDR", "NTC", "SQ", "NPN", "PNP", "OP"];
+export const isTransistor = (kind: Kind) => kind === "NPN" || kind === "PNP";
+/** Peças com três terminais: transistores e amplificador operacional. */
+export const hasThree = (kind: Kind) => isTransistor(kind) || kind === "OP";
 /** Fontes que variam no tempo: as leituras passam a ser picos. */
 export const isPeriodic = (kind: Kind) => kind === "AC" || kind === "SQ";
 export const isVoltageSource = (kind: Kind) => kind === "V" || isPeriodic(kind);
@@ -21,6 +24,11 @@ export interface Component {
   /** Nó do terminal positivo (ânodo nos diodos). O nó "0" é o terra. */
   a: string;
   b: string;
+  /**
+   * Terceiro terminal. No transistor, a é o coletor, b o emissor e c a base.
+   * No amplificador operacional, a é a saída, b a entrada + e c a entrada −.
+   */
+  c?: string;
   /** Ohms, volts, amperes, farads ou henrys. Em D e LED, a queda direta; em AC, o pico; em S, 1 fechada e 0 aberta. */
   value: number;
   /** Potência máxima do resistor em watts. */
@@ -41,6 +49,8 @@ export interface Reading {
   /** Só em alternada: menor tensão (com sinal) e corrente média, para os limites dos diodos. */
   vmin?: number;
   iavg?: number;
+  /** Corrente de base do transistor. */
+  ib?: number;
 }
 
 export interface Solution {

@@ -28,6 +28,9 @@ export const ABOUT: Record<Kind, string> = {
   FU: "Queima e abre o circuito quando a corrente passa do valor dele. Protege o resto.",
   LDR: "Resistência que cai quando há mais luz. Gire o botão para mudar a luz.",
   NTC: "Resistência que cai quando esquenta. Gire o botão para mudar a temperatura.",
+  NPN: "Uma corrente pequena na base controla uma grande no coletor. Serve de chave ou amplificador.",
+  PNP: "Como o NPN ao contrário: conduz quando a base fica abaixo do emissor.",
+  OP: "Amplifica a diferença entre + e −. Com realimentação vira amplificador; sem ela, comparador.",
 };
 
 const MOUSE: Record<string, string> = {

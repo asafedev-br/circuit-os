@@ -1,6 +1,6 @@
 import { solve, transient } from "./solve.ts";
 import { limit } from "./specs.ts";
-import { GROUND, isPeriodic, isVoltageSource, resistance, type Component, type Reading, type Solution } from "./types.ts";
+import { GROUND, isPeriodic, isTransistor, isVoltageSource, resistance, type Component, type Reading, type Solution } from "./types.ts";
 import { formatValue } from "./units.ts";
 
 export interface Finding {
@@ -68,15 +68,18 @@ export function inspect(parts: Component[]): Finding[] {
     if (isPeriodic(c.kind) && !((c.freq ?? 60) > 0)) {
       add("erro", "valor", [c.id], `${c.id} precisa de uma frequência maior que zero.`, "A rede elétrica usa 60 Hz.");
     }
-    if (!isVoltageSource(c.kind) && c.kind !== "S" && c.a === c.b) {
+    if (!isVoltageSource(c.kind) && c.kind !== "S" && c.c === undefined && c.a === c.b) {
       add("aviso", "peca-em-curto", [c.id], `${c.id} está com os dois terminais no mesmo ponto e não faz nada.`, "Apague o fio que passa por cima da peça.");
+    }
+    if (c.kind === "OP" && c.a === GROUND) {
+      add("erro", "curto", [c.id], `A saída de ${c.id} está ligada direto no terra.`, "Coloque uma carga entre a saída e o terra.");
     }
     if (isVoltageSource(c.kind) && c.a === c.b) {
       add("erro", "curto", [c.id], `${c.id} está em curto: os dois terminais estão ligados juntos.`, "Coloque uma carga entre os terminais.");
     }
   }
 
-  if (!parts.some((c) => c.a === GROUND || c.b === GROUND)) {
+  if (!parts.some((c) => c.a === GROUND || c.b === GROUND || c.c === GROUND)) {
     add("erro", "sem-terra", [], "O circuito não tem terra.", "Ligue um terra, em geral no negativo da fonte.");
   }
 
@@ -84,13 +87,15 @@ export function inspect(parts: Component[]): Finding[] {
   const loops = makeSets();
   for (const c of parts) {
     const conducts = isVoltageSource(c.kind) || c.kind === "L" || (c.kind === "S" && c.value === 1);
-    if (conducts && c.a !== c.b && !loops.join(c.a, c.b)) {
+    // A saída do amplificador é uma fonte entre ela e o terra.
+    const other = c.kind === "OP" ? GROUND : c.b;
+    if ((conducts || c.kind === "OP") && c.a !== other && !loops.join(c.a, other)) {
       add("erro", "laco", [c.id], `${c.id} fecha um laço só com fontes, indutores e chaves, sem nada que limite a corrente.`, "Ponha um resistor em série dentro do laço.");
     }
   }
 
   const degree = new Map<string, string[]>();
-  for (const c of parts) for (const n of [c.a, c.b]) degree.set(n, [...(degree.get(n) ?? []), c.id]);
+  for (const c of parts) for (const n of [c.a, c.b, ...(c.c === undefined ? [] : [c.c])]) degree.set(n, [...(degree.get(n) ?? []), c.id]);
   for (const [node, ids] of degree) {
     if (ids.length === 1 && node !== GROUND) {
       add("aviso", "solto", ids, `Um terminal de ${ids[0]} está solto.`, "Ligue o terminal ou remova o componente.");
@@ -99,7 +104,11 @@ export function inspect(parts: Component[]): Finding[] {
 
   // Sem caminho em CC até o terra, a tensão do nó fica indefinida.
   const dc = makeSets();
-  for (const c of parts) if (c.kind !== "C" && c.kind !== "I" && !(c.kind === "S" && !c.value)) dc.join(c.a, c.b);
+  for (const c of parts) {
+    if (c.kind === "OP") dc.join(c.a, GROUND);
+    else if (c.kind !== "C" && c.kind !== "I" && !(c.kind === "S" && !c.value)) dc.join(c.a, c.b);
+    if (isTransistor(c.kind)) dc.join(c.c!, c.b);
+  }
   const floating = parts.filter((c) => c.kind === "I" && dc.find(c.a) !== dc.find(c.b));
   if (floating.length > 0) {
     add("erro", "corrente-sem-retorno", floating.map((c) => c.id), "A corrente da fonte não tem caminho de volta.", "Feche o circuito com um resistor em paralelo à fonte.");
@@ -108,7 +117,7 @@ export function inspect(parts: Component[]): Finding[] {
 }
 
 /** Limites de catálogo: corrente, tensão e tensão reversa. */
-function checkLimits(c: Component, { v, i, p, vmin, iavg }: Reading, alternating: boolean, found: Finding[]): void {
+function checkLimits(c: Component, { v, i, p, vmin, iavg, ib }: Reading, alternating: boolean, found: Finding[]): void {
   const add = (level: Finding["level"], code: string, message: string, fix: string) => found.push({ level, code, ids: [c.id], message, fix });
   const amps = Math.abs(i);
   const volts = Math.abs(v);
@@ -124,6 +133,19 @@ function checkLimits(c: Component, { v, i, p, vmin, iavg }: Reading, alternating
   }
   if (c.kind === "C" && volts > limit(c, "vmax")) {
     add("erro", "tensao", `${c.id} fica com ${formatValue(volts, "V")} e é para até ${formatValue(limit(c, "vmax"), "V")}: pode estourar.`, "Use um capacitor de tensão maior, com folga.");
+  }
+  if (isTransistor(c.kind)) {
+    const base = Math.abs(ib ?? 0);
+    if (base > limit(c, "imax") / 5) {
+      add("erro", "base", `A base de ${c.id} recebe ${formatValue(base, "A")}: vai queimar.`, "Ponha um resistor em série com a base, por volta de 1 kΩ a 10 kΩ.");
+    } else if (amps > limit(c, "imax")) {
+      add("erro", "corrente", `${c.id} conduz ${formatValue(amps, "A")} e aguenta ${formatValue(limit(c, "imax"), "A")}: vai queimar.`, "Aumente a resistência no coletor.");
+    }
+    if (volts > limit(c, "vmax")) add("erro", "tensao", `${c.id} fica com ${formatValue(volts, "V")} e aguenta ${formatValue(limit(c, "vmax"), "V")}.`, "Baixe a tensão ou use um transistor de tensão maior.");
+    if (Math.abs(p) > limit(c, "pmax")) add("erro", "potencia-peca", `${c.id} dissipa ${formatValue(Math.abs(p), "W")} e aguenta ${formatValue(limit(c, "pmax"), "W")}: vai queimar.`, "Aumente a resistência no coletor ou leve o transistor à saturação.");
+  }
+  if (c.kind === "OP" && amps > limit(c, "imax")) {
+    add("aviso", "corrente", `A saída de ${c.id} entrega ${formatValue(amps, "A")}, acima de ${formatValue(limit(c, "imax"), "A")}.`, "Aumente a resistência da carga e da realimentação.");
   }
     // Em alternada `p` é a potência média; o produto dos picos exageraria.
   const watts = Math.abs(alternating ? p : v * i);
@@ -238,6 +260,7 @@ export function measureAlternating(parts: Component[]): Solution {
       p: readings.reduce((sum, r) => sum + r.p, 0) / readings.length,
       vmin: Math.min(...readings.map((r) => r.v)),
       iavg: readings.reduce((sum, r) => sum + r.i, 0) / readings.length,
+      ib: Math.max(...readings.map((r) => Math.abs(r.ib ?? 0))),
     };
   }
   return result;

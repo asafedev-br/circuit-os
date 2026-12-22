@@ -15,6 +15,9 @@ export const SYMBOL: Record<Kind, string> = {
   ZD: '<path d="M0 0H30M50 0H80M54-13 50-11V11L46 13M30-11 50 0 30 11Z"/>',
   LA: '<path d="M0 0H26M54 0H80M31-9 49 9M49-9 31 9"/><circle cx="40" cy="0" r="14"/>',
   FU: '<path d="M0 0H80"/><path d="M22-8H58V8H22Z"/>',
+  NPN: '<path d="M0 0H44M44-20V20M44-10 80-40M44 10 80 40M59 29 70 32 65 22"/>',
+  PNP: '<path d="M0 0H44M44-20V20M44-10 80-40M44 10 80 40M63-19 52-17 56-27"/>',
+  OP: '<path d="M0-40H20M0 40H20M68 0H80M20-52 68 0 20 52ZM24 32h10m-5-5v10"/><path d="M24-32h10"/>',
   LDR: '<path d="M0 0H24M56 0H80M24-7H56V7H24ZM28-22l9 10m-6-1 6 1-1-6M42-22l9 10m-6-1 6 1-1-6"/>',
   NTC: '<path d="M0 0H24M56 0H80M24-7H56V7H24ZM22 16h8L50-16"/>',
 };
@@ -24,6 +27,8 @@ export const SYMBOL: Record<Kind, string> = {
  * giram de volta, senão em pé o menos vira um traço que parece terminal.
  */
 export function symbol(kind: Kind, turn: number): string {
+  // O menos do amplificador também gira de volta.
+  if (kind === "OP" && turn) return SYMBOL.OP.replace('<path d="M24-32h10"/>', `<path transform="rotate(${-90 * turn} 29 -32)" d="M24-32h10"/>`);
   if (!turn || (kind !== "V" && kind !== "AC" && kind !== "SQ")) return SYMBOL[kind];
   const upright = (cx: number, d: string) => `<path transform="rotate(${-90 * turn} ${cx} 0)" d="${d}"/>`;
   const rest = '<path d="M0 0H24M56 0H80"/><circle cx="40" cy="0" r="16"/>';
@@ -50,6 +55,9 @@ export const INFO: Record<Kind, { name: string; unit: string; value: number; key
   ZD: { name: "Diodo zener", unit: "V", value: 5.1, key: "z" },
   LA: { name: "Lâmpada", unit: "Ω", value: 100, key: "p" },
   FU: { name: "Fusível", unit: "A", value: 0.1, key: "f" },
+  NPN: { name: "Transistor NPN", unit: "", value: 100, key: "n" },
+  PNP: { name: "Transistor PNP", unit: "", value: 100, key: "j" },
+  OP: { name: "Amplificador operacional", unit: "V", value: 12, key: "m" },
   LDR: { name: "LDR (sensor de luz)", unit: "lux", value: 100, key: "o" },
   NTC: { name: "Termistor NTC", unit: "°C", value: 25, key: "t" },
 };

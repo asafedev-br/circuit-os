@@ -40,7 +40,7 @@ export interface Layout {
 }
 
 /** Quantas colunas cada peça cobre. */
-const SPAN: Record<Kind, number> = { R: 4, V: 3, I: 3, C: 2, L: 4, D: 4, LED: 2, S: 3, AC: 3, ZD: 4, LA: 3, FU: 4, LDR: 3, NTC: 2, SQ: 3 };
+const SPAN: Record<Kind, number> = { R: 4, V: 3, I: 3, C: 2, L: 4, D: 4, LED: 2, S: 3, AC: 3, ZD: 4, LA: 3, FU: 4, LDR: 3, NTC: 2, SQ: 3, NPN: 4, PNP: 4, OP: 4 };
 
 /**
  * Distribui o circuito na protoboard. Cada peça ocupa um trecho próprio de colunas; duas vizinhas

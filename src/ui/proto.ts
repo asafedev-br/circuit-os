@@ -10,7 +10,13 @@ export function drawProto() {
   if (state.view !== "proto") return;
   const selected = state.selection?.type === "part" ? state.board.parts[state.selection.index]?.id : null;
   const focused = document.activeElement?.closest("#proto [data-id]")?.getAttribute("data-id");
-  const { markup, box } = drawProtoboard(layout(netlist(state.board).parts), state.report.solution, selected ?? null, levels());
+  const parts = netlist(state.board).parts;
+  if (parts.some((p) => p.c !== undefined)) {
+    protoEl.setAttribute("viewBox", "0 0 520 120");
+    protoEl.innerHTML = `<text x="260" y="55" text-anchor="middle" fill="currentColor">A vista Placa ainda não monta transistor e amplificador.</text><text x="260" y="80" text-anchor="middle" fill="currentColor">Use o Esquema para este circuito.</text>`;
+    return sizeProto();
+  }
+  const { markup, box } = drawProtoboard(layout(parts), state.report.solution, selected ?? null, levels());
   protoEl.setAttribute("viewBox", `${box.x} ${box.y} ${box.width} ${box.height}`);
   protoEl.innerHTML = markup;
   sizeProto();

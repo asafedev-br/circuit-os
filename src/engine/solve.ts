@@ -1,5 +1,5 @@
 import { solveLinear } from "./linear.ts";
-import { GROUND, isPeriodic, isVoltageSource, resistance, type Component, type Reading, type Solution } from "./types.ts";
+import { GROUND, isPeriodic, isTransistor, isVoltageSource, resistance, type Component, type Reading, type Solution } from "./types.ts";
 
 const VT = 0.025852; // tensão térmica a 27 °C
 const IDEALITY = 2;
@@ -8,6 +8,27 @@ const GMIN = 1e-12; // condutância mínima para o terra, evita nó sem referên
 
 /** Corrente de saturação tal que o diodo conduza 10 mA na queda direta informada. */
 export const saturation = (forward: number) => 0.01 / Math.expm1(forward / NVT);
+
+const BJT_IS = 1e-14;
+const OPEN_LOOP = 1e5; // ganho do amplificador operacional sem realimentação
+
+/**
+ * Transistor bipolar (Ebers-Moll, ganho reverso 1). As tensões já vêm no sentido de condução,
+ * então o PNP usa a mesma conta com os sinais trocados. Cada par traz o valor e as duas inclinações.
+ */
+function transistor(beta: number, vbe: number, vbc: number) {
+  // Muito acima da condução a curva segue em reta: base direto na fonte não estoura a conta.
+  const junction = (v: number) => {
+    const x = v / VT, grown = Math.exp(Math.min(x, 40));
+    return [BJT_IS * ((x > 40 ? grown * (1 + x - 40) : grown) - 1), (BJT_IS * grown) / VT];
+  };
+  const [forward, gf] = junction(vbe);
+  const [reverse, gr] = junction(vbc);
+  return {
+    ic: [forward - 2 * reverse, gf, -2 * gr],
+    ib: [forward / beta + reverse, gf / beta, gr],
+  };
+}
 
 /** Estado dos elementos que guardam energia, entre um passo de tempo e o seguinte. */
 export type Memory = Record<string, { v: number; i: number }>;
@@ -43,12 +64,12 @@ function nextJunction(c: Component, raw: number, previous: number): number {
 }
 
 /** Limita o salto de tensão na junção para o método de Newton não divergir. */
-function limit(next: number, previous: number, is: number): number {
-  const critical = NVT * Math.log(NVT / (Math.SQRT2 * is));
-  if (next <= critical || Math.abs(next - previous) <= 2 * NVT) return next;
-  if (previous <= 0) return NVT * Math.log(next / NVT);
-  const arg = 1 + (next - previous) / NVT;
-  return arg > 0 ? previous + NVT * Math.log(arg) : critical;
+function limit(next: number, previous: number, is: number, vt = NVT): number {
+  const critical = vt * Math.log(vt / (Math.SQRT2 * is));
+  if (next <= critical || Math.abs(next - previous) <= 2 * vt) return next;
+  if (previous <= 0) return vt * Math.log(next / vt);
+  const arg = 1 + (next - previous) / vt;
+  return arg > 0 ? previous + vt * Math.log(arg) : critical;
 }
 
 /**
@@ -56,12 +77,25 @@ function limit(next: number, previous: number, is: number): number {
  * (capacitor aberto, indutor em curto). Com `step`, avança um passo no tempo.
  */
 export function solve(parts: Component[], step?: Step): Solution {
-  const names = [...new Set(parts.flatMap((c) => [c.a, c.b]))].filter((n) => n !== GROUND);
+  const names = [...new Set(parts.flatMap((c) => [c.a, c.b, ...(c.c === undefined ? [] : [c.c])]))].filter((n) => n !== GROUND);
   const index = new Map(names.map((n, k) => [n, k]));
   // Fontes de tensão e indutores têm a própria corrente como incógnita.
-  const branches = parts.filter((c) => isVoltageSource(c.kind) || c.kind === "L");
+  const branches = parts.filter((c) => isVoltageSource(c.kind) || c.kind === "L" || c.kind === "OP");
   const size = names.length + branches.length;
   const junction = new Map(parts.filter(isDiode).map((c) => [c.id, 0]));
+
+  /** Tensões base-emissor e base-coletor de cada transistor, no sentido de condução. */
+  const bjt = new Map(parts.filter((c) => isTransistor(c.kind)).map((c) => [c.id, [0, 0]]));
+  // Amplificador: 0 é linear, 1 e -1 saturado. Parte do passo anterior, o que dá a histerese.
+  const rail = new Map(
+    parts.filter((c) => c.kind === "OP").map((c) => {
+      const before = step?.memory[c.id]?.v;
+      return [c.id, before === undefined || before >= c.value - 1e-6 ? 1 : before <= 1e-6 - c.value ? -1 : 0];
+    }),
+  );
+  const tried = new Set<string>();
+  const voltage = (x: number[], node: string) => x[index.get(node) ?? -1] ?? 0;
+  const sense = (c: Component) => (c.kind === "PNP" ? -1 : 1);
 
   let x: number[] = [];
   let converged = false;
@@ -91,6 +125,27 @@ export function solve(parts: Component[], step?: Step): Solution {
     for (const c of parts) {
       const ohms = resistance(c);
       if (ohms !== null) conductance(c, 1 / ohms);
+      else if (isTransistor(c.kind)) {
+        const s = sense(c);
+        const [vbe, vbc] = bjt.get(c.id)!;
+        const model = transistor(c.value, vbe, vbc);
+        const [C, E, B] = [index.get(c.a), index.get(c.b), index.get(c.c!)];
+        /** Corrente que entra no terminal: valor no ponto atual mais as inclinações em vbe e vbc. */
+        const stamp = (row: number | undefined, [amps, g1, g2]: number[]) => {
+          if (row === undefined) return;
+          if (B !== undefined) A[row][B] += g1 + g2;
+          if (E !== undefined) A[row][E] -= g1;
+          if (C !== undefined) A[row][C] -= g2;
+          z[row] -= s * (amps - g1 * vbe - g2 * vbc);
+        };
+        const { ic, ib } = model;
+        stamp(C, ic);
+        stamp(B, ib);
+        stamp(E, ic.map((value, k) => -value - ib[k]));
+        // Condutância mínima nas junções, para a base cortada não ficar solta.
+        conductance({ ...c, a: c.c!, b: c.b }, GMIN);
+        conductance({ ...c, a: c.c!, b: c.a }, GMIN);
+      }
       else if (c.kind === "I") current(c, c.value);
       else if (c.kind === "S") conductance(c, c.value ? 1e3 : 0); // fechada vale 1 miliohm
       else if (c.kind === "C" && step) {
@@ -112,6 +167,23 @@ export function solve(parts: Component[], step?: Step): Solution {
       const row = names.length + k;
       const a = index.get(c.a);
       const b = index.get(c.b);
+      if (c.kind === "OP") {
+        // Resistência de entrada de 100 MΩ: uma entrada solta não trava a conta.
+        for (const node of [b, index.get(c.c!)]) if (node !== undefined) A[node][node] += 1e-8;
+        // A saída é uma fonte em relação ao terra; as entradas não puxam corrente.
+        if (a !== undefined) {
+          A[a][row] += 1;
+          A[row][a] += 1;
+        }
+        const state = rail.get(c.id)!;
+        if (state) z[row] = state * c.value;
+        else {
+          const minus = index.get(c.c!);
+          if (b !== undefined) A[row][b] -= OPEN_LOOP;
+          if (minus !== undefined) A[row][minus] += OPEN_LOOP;
+        }
+        return;
+      }
       if (a !== undefined) {
         A[a][row] += 1;
         A[row][a] += 1;
@@ -142,6 +214,29 @@ export function solve(parts: Component[], step?: Step): Solution {
       if (Math.abs(next - previous) > 1e-9) converged = false;
       junction.set(c.id, next);
     }
+    for (const c of parts.filter((c) => isTransistor(c.kind))) {
+      const base = voltage(x, c.c!);
+      const next = [c.b, c.a].map((node, k) => {
+        const raw = sense(c) * (base - voltage(x, node));
+        const previous = bjt.get(c.id)![k];
+        // Na parte reta da curva não há o que limitar.
+        return raw > 40 * VT && previous > 40 * VT ? raw : limit(raw, previous, BJT_IS, VT);
+      });
+      if (next.some((v, k) => Math.abs(v - bjt.get(c.id)![k]) > 1e-9)) converged = false;
+      bjt.set(c.id, next);
+    }
+    for (const c of parts.filter((c) => c.kind === "OP")) {
+      const state = rail.get(c.id)!;
+      const wanted = OPEN_LOOP * (voltage(x, c.b) - voltage(x, c.c!));
+      let next = state;
+      if (!state && Math.abs(voltage(x, c.a)) > c.value + 1e-9) next = Math.sign(voltage(x, c.a));
+      else if (state && state * wanted < c.value) next = tried.has(`${c.id}${-state}`) ? 0 : -state;
+      if (next !== state) {
+        tried.add(`${c.id}${state}`);
+        rail.set(c.id, next);
+        converged = false;
+      }
+    }
   }
   if (!converged) throw new Error("a simulação não convergiu");
 
@@ -150,13 +245,23 @@ export function solve(parts: Component[], step?: Step): Solution {
 
   const readings: Record<string, Reading> = {};
   for (const c of parts) {
-    const v = nodes[c.a] - nodes[c.b];
+    // No amplificador, a tensão que interessa é a da saída em relação ao terra.
+    const v = nodes[c.a] - (c.kind === "OP" ? 0 : nodes[c.b]);
     let i = 0;
     const ohms = resistance(c);
+    if (isTransistor(c.kind)) {
+      const s = sense(c);
+      const [vbe, vbc] = [c.b, c.a].map((node) => s * (nodes[c.c!] - nodes[node]));
+      const model = transistor(c.value, vbe, vbc);
+      const ic = s * model.ic[0], ib = s * model.ib[0];
+      const tidy = (x: number) => (Math.abs(x) < 1e-10 ? 0 : x);
+      readings[c.id] = { v: Math.abs(v) < 1e-7 ? 0 : v, i: tidy(ic), ib: tidy(ib), p: tidy(v * ic + s * vbe * ib) };
+      continue;
+    }
     if (ohms !== null) i = v / ohms;
     else if (c.kind === "I") i = c.value;
     else if (c.kind === "S") i = c.value ? v * 1e3 : 0;
-    else if (isVoltageSource(c.kind) || c.kind === "L") i = x[names.length + branches.indexOf(c)];
+    else if (isVoltageSource(c.kind) || c.kind === "L" || c.kind === "OP") i = x[names.length + branches.indexOf(c)];
     else if (c.kind === "C" && step) {
       const past = step.memory[c.id];
       const g = ((step.first ? 1 : 2) * c.value) / step.dt;
@@ -179,6 +284,7 @@ export function transient(parts: Component[], duration: number, steps = 500): Sa
   const dt = duration / steps;
   const memory: Memory = {};
   for (const c of parts) if (c.kind === "C" || c.kind === "L") memory[c.id] = { v: 0, i: 0 };
+  for (const c of parts) if (c.kind === "OP") memory[c.id] = { v: c.value, i: 0 };
 
   const samples: Sample[] = [];
   // Com passo grande demais para o circuito, o trapézio oscila em torno do valor certo.

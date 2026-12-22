@@ -1,4 +1,4 @@
-import { GROUND, KINDS, type Component, type Kind } from "./types.ts";
+import { GROUND, KINDS, hasThree, isTransistor, type Component, type Kind } from "./types.ts";
 
 export type Point = [number, number];
 
@@ -29,9 +29,25 @@ export interface Board {
 export const LENGTH = 4;
 const DIRECTIONS: Point[] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
-export function terminals(part: Part): [Point, Point] {
+/** O eixo do corpo: onde a peça começa e termina. */
+export function axis(part: Pick<Part, "at" | "turn">): [Point, Point] {
   const [dx, dy] = DIRECTIONS[part.turn];
   return [part.at, [part.at[0] + dx * LENGTH, part.at[1] + dy * LENGTH]];
+}
+
+/**
+ * Terminais na ordem a, b, c do componente. Nas peças de três, um fica no começo do eixo
+ * e os outros dois a duas casas do fim (no amplificador, a saída no fim e as entradas no começo).
+ */
+export function terminals(part: Pick<Part, "kind" | "at" | "turn">): Point[] {
+  const [start, end] = axis(part);
+  if (!hasThree(part.kind)) return [start, end];
+  const [dx, dy] = DIRECTIONS[part.turn];
+  const side = ([x, y]: Point, n: number): Point => [x - dy * n, y + dx * n];
+  if (!isTransistor(part.kind)) return [end, side(start, 2), side(start, -2)];
+  // No PNP o emissor fica em cima, como nos esquemas.
+  const up = part.kind === "NPN" ? -2 : 2;
+  return [side(end, up), side(end, -up), start];
 }
 
 /** Fio em L: primeiro na horizontal, depois na vertical. */
@@ -89,8 +105,8 @@ export function netlist(board: Board): Netlist {
     return found;
   };
   const parts = board.parts.map((part) => {
-    const [a, b] = terminals(part);
-    return { id: part.id, kind: part.kind, a: name(a), b: name(b), value: part.value, rating: part.rating, freq: part.freq, limits: part.limits };
+    const [a, b, c] = terminals(part);
+    return { id: part.id, kind: part.kind, a: name(a), b: name(b), ...(c ? { c: name(c) } : {}), value: part.value, rating: part.rating, freq: part.freq, limits: part.limits };
   });
   return { parts, nodeAt: (point) => (known.has(String(point)) ? name(point) : undefined) };
 }

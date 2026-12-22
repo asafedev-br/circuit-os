@@ -3,7 +3,7 @@ import type { Part } from "../engine/board.ts";
 import { STEPS, dialShare, turnDial } from "../engine/dial.ts";
 import { BAND, bands } from "../engine/protoboard.ts";
 import { SPECS, limit, type Spec } from "../engine/specs.ts";
-import { resistance } from "../engine/types.ts";
+import { isTransistor, resistance } from "../engine/types.ts";
 import { formatValue, parseValue } from "../engine/units.ts";
 import { ABOUT } from "./content.ts";
 import { $ } from "./dom.ts";
@@ -112,7 +112,7 @@ export function drawProperties() {
     input.dataset.part = part?.id ?? "";
     input.removeAttribute("aria-invalid");
   }
-  $("value-label").textContent = `${kind === "D" || kind === "LED" ? "Queda direta" : kind === "AC" || kind === "SQ" ? "Pico" : kind === "ZD" ? "Tensão zener" : kind === "LDR" ? "Luz" : kind === "NTC" ? "Temperatura" : kind === "FU" ? "Corrente do fusível" : "Valor"} (${info?.unit ?? ""})`;
+  $("value-label").textContent = kind && isTransistor(kind) ? "Ganho (β)" : `${kind === "OP" ? "Alimentação ±" : kind === "D" || kind === "LED" ? "Queda direta" : kind === "AC" || kind === "SQ" ? "Pico" : kind === "ZD" ? "Tensão zener" : kind === "LDR" ? "Luz" : kind === "NTC" ? "Temperatura" : kind === "FU" ? "Corrente do fusível" : "Valor"} (${info?.unit ?? ""})`;
   $("value-help").classList.remove("wrong");
   $("value-help").textContent = part && kind !== "S" ? "Aceita 4k7, 10u, 0,5." : "";
   $("toggle").hidden = kind !== "S" || !state.selection;
