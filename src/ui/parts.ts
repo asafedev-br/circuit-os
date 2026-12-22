@@ -38,12 +38,14 @@ function led(mid: number, cy: number, dir: number, lit: boolean): string {
 }
 
 /** Resistor axial de filme: corpo com as pontas mais grossas e as faixas que dizem o valor. */
-function resistor(mid: number, cy: number, half: number, ohms: number): string {
+function resistor(mid: number, cy: number, half: number, ohms: number, tolerance?: number): string {
   const [l, r] = [mid - half, mid + half];
-  const code = bands(ohms) ?? [];
-  const inner = code.length - 2;
+  const code = bands(ohms, tolerance) ?? [];
+  // Com 20% não há faixa de tolerância: a última é o multiplicador e fica junto das outras.
+  const banded = code.length === bands(ohms)?.length;
+  const inner = code.length - (banded ? 2 : 1);
   const paint = code.map((band, i) => {
-    const last = i === code.length - 1;
+    const last = banded && i === code.length - 1;
     // A primeira faixa fica numa ponta; a tolerância, na outra, afastada das demais.
     const x = i === 0 ? l + 5 : last ? r - 9.5 : l + 15 + (i - 1) * (inner > 2 ? 8 : 10);
     const h = i === 0 || last ? 9.5 : 7;
@@ -132,7 +134,7 @@ export function drawPart(part: Placed, xa: number, xb: number, cy: number, solut
   const value = part.kind === "S" ? (part.value ? "fechada" : "aberta") : formatValue(part.value, INFO[part.kind].unit);
   const half = Math.min(29, span / 2 - 10);
   const body =
-    part.kind === "R" ? resistor(mid, cy, half, part.value)
+    part.kind === "R" ? resistor(mid, cy, half, part.value, part.limits?.tol)
     : part.kind === "LED" ? led(mid, cy, dir, isLit(part, solution))
     : part.kind === "D" ? diode(mid, cy, dir)
     : part.kind === "C" ? capacitor(mid, cy, part.value)

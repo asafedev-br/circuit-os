@@ -1,5 +1,6 @@
 import { solve, transient } from "./solve.ts";
-import { GROUND, type Component, type Solution } from "./types.ts";
+import { limit } from "./specs.ts";
+import { GROUND, type Component, type Reading, type Solution } from "./types.ts";
 import { formatValue } from "./units.ts";
 
 export interface Finding {
@@ -103,6 +104,32 @@ export function inspect(parts: Component[]): Finding[] {
   return found;
 }
 
+/** Limites de catálogo: corrente, tensão e tensão reversa. */
+function checkLimits(c: Component, { v, i, vmin, iavg }: Reading, alternating: boolean, found: Finding[]): void {
+  const add = (level: Finding["level"], code: string, message: string, fix: string) => found.push({ level, code, ids: [c.id], message, fix });
+  const amps = Math.abs(i);
+  const volts = Math.abs(v);
+  const reverse = -(alternating ? vmin! : v);
+  if ((c.kind === "D" || c.kind === "LED") && reverse > limit(c, "vr")) {
+    const fix = c.kind === "D" ? "Use um diodo com tensão reversa maior." : alternating ? "Ponha um diodo em antiparalelo para proteger o LED." : "Troque os terminais de lugar.";
+    add("erro", "reversa", `${c.id} recebe ${formatValue(reverse, "V")} ao contrário e só aguenta ${formatValue(limit(c, "vr"), "V")}.`, fix);
+  }
+  // O limite de corrente de um diodo retificador é a média: picos curtos ele aguenta.
+  const forward = alternating ? iavg! : amps;
+  if (c.kind === "D" && forward > limit(c, "imax")) {
+    add("erro", "corrente", `${c.id} conduz ${formatValue(forward, "A")} e aguenta ${formatValue(limit(c, "imax"), "A")}: vai queimar.`, "Aumente a resistência em série ou use um diodo maior.");
+  }
+  if (c.kind === "C" && volts > limit(c, "vmax")) {
+    add("erro", "tensao", `${c.id} fica com ${formatValue(volts, "V")} e é para até ${formatValue(limit(c, "vmax"), "V")}: pode estourar.`, "Use um capacitor de tensão maior, com folga.");
+  }
+  if ((c.kind === "L" || c.kind === "S" || c.kind === "V" || c.kind === "AC") && amps > limit(c, "imax")) {
+    add("aviso", "corrente", `${c.id} passa ${formatValue(amps, "A")}, acima de ${formatValue(limit(c, "imax"), "A")}.`, "Aumente a resistência do circuito ou use uma peça para mais corrente.");
+  }
+  if (c.kind === "I" && volts > limit(c, "vmax")) {
+    add("aviso", "tensao", `${c.id} precisaria de ${formatValue(volts, "V")} e só alcança ${formatValue(limit(c, "vmax"), "V")}.`, "Diminua a resistência que a fonte alimenta.");
+  }
+}
+
 /** Problemas elétricos, que dependem das tensões e correntes calculadas. */
 export function review(parts: Component[], solution: Solution, alternating = false): Finding[] {
   const found: Finding[] = [];
@@ -122,23 +149,28 @@ export function review(parts: Component[], solution: Solution, alternating = fal
       }
     }
     if (c.kind === "LED") {
-      if (i > 0.02) {
-        const needed = nextE12(Math.max(1, (supply - c.value) / 0.01));
+      if (i > limit(c, "imax")) {
+        const needed = nextE12(Math.max(1, (supply - c.value) / (limit(c, "imax") / 2)));
         found.push({
           level: "erro",
           code: "led-corrente",
           ids: [c.id],
-          message: `${c.id} recebe ${formatValue(i, "A")}, acima do limite de 20 mA.`,
-          fix: `Coloque em série um resistor de cerca de ${formatValue(needed, "Ω")} para ficar em 10 mA.`,
+          message: `${c.id} recebe ${formatValue(i, "A")}, acima do limite de ${formatValue(limit(c, "imax"), "A")}.`,
+          fix: `Coloque em série um resistor de cerca de ${formatValue(needed, "Ω")} para ficar em ${formatValue(limit(c, "imax") / 2, "A")}.`,
         });
-      } else if (v < -0.1 && !alternating) {
+      } else if (v < -0.1 && -v <= limit(c, "vr") && !alternating) {
         found.push({ level: "aviso", code: "led-invertido", ids: [c.id], message: `${c.id} está invertido e não acende.`, fix: "Troque os terminais de lugar." });
       }
     }
+    checkLimits(c, solution.parts[c.id], alternating, found);
   }
   // O LED queimando vem primeiro: é o conserto que também pode aliviar o resistor.
   const first = (f: Finding) => (f.code === "led-corrente" ? 0 : 1);
-  return found.sort((a, b) => first(a) - first(b));
+  // Excesso na fonte, na chave ou no indutor com a mesma corrente de uma peça queimando é consequência.
+  const amps = (id: string) => Math.abs(solution.parts[id].i);
+  const causes = found.filter((f) => f.level === "erro").map((f) => amps(f.ids[0]));
+  const shown = found.filter((f) => !(f.level === "aviso" && f.code === "corrente" && causes.some((a) => Math.abs(a - amps(f.ids[0])) <= a * 1e-3)));
+  return shown.sort((a, b) => first(a) - first(b));
 }
 
 export interface Repair {
@@ -160,13 +192,13 @@ export function repair(parts: Component[], solution: Solution, finding: Finding)
     const series = parts.find((c) => c.kind === "R" && Math.abs(Math.abs(solution.parts[c.id].i) - current) < current * 1e-3);
     const supply = Math.max(0, ...parts.filter((c) => c.kind === "V" || c.kind === "AC").map((c) => Math.abs(c.value)));
     if (!series) return null;
-    const value = nextE12(Math.max(1, (supply - target.value) / 0.01));
+    const value = nextE12(Math.max(1, (supply - target.value) / (limit(target, "imax") / 2)));
     return value > series.value ? { id: series.id, patch: { value }, label: `Consertar: ${series.id} passa a ${formatValue(value, "Ω")}` } : null;
   }
   if (finding.code === "potencia") {
     // Trocar só a potência esconderia o defeito: o LED em série continuaria queimando.
     const amps = Math.abs(solution.parts[target.id].i);
-    if (parts.some((c) => c.kind === "LED" && solution.parts[c.id].i > 0.02 && Math.abs(solution.parts[c.id].i - amps) < amps * 1e-3)) return null;
+    if (parts.some((c) => c.kind === "LED" && solution.parts[c.id].i > limit(c, "imax") && Math.abs(solution.parts[c.id].i - amps) < amps * 1e-3)) return null;
     const rating = RATINGS.find((w) => w >= solution.parts[target.id].p * 2);
     return rating ? { id: target.id, patch: { rating }, label: `Consertar: usar ${target.id} de ${formatValue(rating, "W")}` } : null;
   }
@@ -193,6 +225,8 @@ export function measureAlternating(parts: Component[]): Solution {
       v: Math.max(...readings.map((r) => Math.abs(r.v))),
       i: Math.max(...readings.map((r) => Math.abs(r.i))),
       p: readings.reduce((sum, r) => sum + r.p, 0) / readings.length,
+      vmin: Math.min(...readings.map((r) => r.v)),
+      iavg: readings.reduce((sum, r) => sum + r.i, 0) / readings.length,
     };
   }
   return result;

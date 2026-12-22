@@ -16,6 +16,7 @@ Monte um circuito no navegador, veja tensões e correntes e receba um diagnósti
 - Nos erros com saída segura, o botão **Consertar** aplica o valor sugerido.
 - Passe o ponteiro (ou toque) num fio para ler a tensão daquele ponto.
 - Diagnóstico: curto, falta de terra, terminal solto, laço sem resistência, corrente sem retorno, resistor acima da potência, LED com corrente demais (com sugestão de resistor) ou invertido.
+- Características de catálogo por peça (tolerância, corrente e tensão máximas, tensão reversa), editáveis, com aviso quando o circuito passa do limite.
 - Fonte senoidal com picos, potência média e a entrada tracejada no gráfico: dá para ver um filtro atenuando.
 - **Ajustar ao circuito** escolhe a duração do gráfico pela constante de tempo.
 - **Copiar link** compartilha o circuito dentro do próprio endereço, sem servidor.

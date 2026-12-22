@@ -223,6 +223,9 @@ td small { font-size: 10px; color: var(--chip-2); margin-left: 4px; }
 #knob[aria-disabled="true"] .knob-mark, #knob[aria-disabled="true"] .knob-scale { opacity: .35; }
 .dial-help { font-size: 12px; color: var(--silk2); }
 .fields { display: grid; gap: 8px; }
+#specs { display: grid; gap: 8px; }
+#specs:empty, #specs p:empty { display: none; }
+#specs p { font-size: 12px; color: var(--silk2); }
 .fields label { display: grid; gap: 3px; }
 .fields label > span { font-size: 12px; color: var(--silk2); }
 .fields input { width: 100%; font-size: 18px; }
@@ -273,6 +276,8 @@ td small { font-size: 10px; color: var(--chip-2); margin-left: 4px; }
   .dial-help, #value-help:not(.wrong), #about { display: none; }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fields label > span { font-size: 11px; white-space: nowrap; }
+  #specs { grid-column: 1 / -1; }
+  #specs label > span { white-space: normal; }
   .fields label:first-child:has(+ label[hidden] + label[hidden]), #value-help { grid-column: 1 / -1; }
 }
 @media (max-width: 900px) {

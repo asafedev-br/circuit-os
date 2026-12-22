@@ -11,6 +11,8 @@ export interface Component {
   value: number;
   /** Potência máxima do resistor em watts. */
   rating?: number;
+  /** Características trocadas pela pessoa; o que faltar usa o típico de `specs.ts`. */
+  limits?: Record<string, number>;
   /** Frequência da fonte senoidal em hertz. */
   freq?: number;
 }
@@ -22,6 +24,9 @@ export interface Reading {
   i: number;
   /** Potência absorvida; negativa quando o componente fornece energia. */
   p: number;
+  /** Só em alternada: menor tensão (com sinal) e corrente média, para os limites dos diodos. */
+  vmin?: number;
+  iavg?: number;
 }
 
 export interface Solution {

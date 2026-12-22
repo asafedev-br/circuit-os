@@ -12,6 +12,7 @@ export interface Part {
   value: number;
   rating?: number;
   freq?: number;
+  limits?: Record<string, number>;
 }
 
 export interface Wire {
@@ -89,7 +90,7 @@ export function netlist(board: Board): Netlist {
   };
   const parts = board.parts.map((part) => {
     const [a, b] = terminals(part);
-    return { id: part.id, kind: part.kind, a: name(a), b: name(b), value: part.value, rating: part.rating, freq: part.freq };
+    return { id: part.id, kind: part.kind, a: name(a), b: name(b), value: part.value, rating: part.rating, freq: part.freq, limits: part.limits };
   });
   return { parts, nodeAt: (point) => (known.has(String(point)) ? name(point) : undefined) };
 }
@@ -121,7 +122,7 @@ export function parseBoard(text: string): Board {
   const positive = (x: unknown) => x === undefined || (Number.isFinite(x) && (x as number) > 0);
   const valid =
     Array.isArray(data?.parts) && Array.isArray(data.wires) && Array.isArray(data.grounds) &&
-    data.parts.every((p) => !!p && typeof p.id === "string" && /^[A-Z]+\d+$/.test(p.id) && kinds.includes(p.kind) && isPoint(p.at) && [0, 1, 2, 3].includes(p.turn) && Number.isFinite(p.value) && positive(p.rating) && positive(p.freq)) &&
+    data.parts.every((p) => !!p && typeof p.id === "string" && /^[A-Z]+\d+$/.test(p.id) && kinds.includes(p.kind) && isPoint(p.at) && [0, 1, 2, 3].includes(p.turn) && Number.isFinite(p.value) && positive(p.rating) && positive(p.freq) && (p.limits === undefined || (!!p.limits && typeof p.limits === "object" && Object.values(p.limits).every((v) => Number.isFinite(v) && (v as number) > 0)))) &&
     new Set(data.parts.map((p) => p.id)).size === data.parts.length &&
     data.wires.every((w) => !!w && isPoint(w.from) && isPoint(w.to)) &&
     data.grounds.every(isPoint);

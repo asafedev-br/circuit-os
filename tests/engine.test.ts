@@ -95,7 +95,9 @@ describe("diagnóstico", () => {
     expect(report.findings[0].fix).toContain("820");
   });
   it("avisa LED invertido", () => {
-    expect(codes([source, p("R1", "R", "a", "b", 1000), p("D1", "LED", "0", "b", 2)])).toContain("led-invertido");
+    // Com 9 V ao contrário o LED passa dos 5 V que aguenta; com 3 V só não acende.
+    expect(codes([source, p("R1", "R", "a", "b", 1000), p("D1", "LED", "0", "b", 2)])).toContain("reversa");
+    expect(codes([{ ...source, value: 3 }, p("R1", "R", "a", "b", 1000), p("D1", "LED", "0", "b", 2)])).toContain("led-invertido");
   });
   it("não calcula quando há fontes em laço", () => {
     expect(codes([source, p("R1", "R", "a", "0", Infinity), p("V2", "V", "0", "a", 1)])).toContain("laco");

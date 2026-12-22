@@ -2,6 +2,7 @@
 import type { Part } from "../engine/board.ts";
 import { STEPS, dialShare, turnDial } from "../engine/dial.ts";
 import { BAND, bands } from "../engine/protoboard.ts";
+import { SPECS, limit, type Spec } from "../engine/specs.ts";
 import { formatValue, parseValue } from "../engine/units.ts";
 import { ABOUT } from "./content.ts";
 import { $ } from "./dom.ts";
@@ -15,9 +16,62 @@ const polar = (degrees: number, r: number) => {
   return `${(Math.sin(rad) * r).toFixed(1)} ${(-Math.cos(rad) * r).toFixed(1)}`;
 };
 
+/** Tolerâncias que existem no código de cores (20% é não ter a faixa). */
+const SERIES = [0.1, 0.25, 0.5, 1, 2, 5, 10, 20];
+const shownValue = (spec: Spec, value: number) => (spec.unit === "%" ? String(value).replace(".", ",") : plain(value));
+
+/** Um campo para cada característica de catálogo da peça. */
+function drawSpecs(part: Part | null) {
+  const box = $("specs");
+  const specs = part ? SPECS[part.kind] : [];
+  // Só recria quando a peça muda: recriar tiraria o foco de quem está no Tab ou no Enter.
+  if (box.dataset.part !== (part?.id ?? "") || box.dataset.kind !== (part?.kind ?? "")) {
+    box.dataset.part = part?.id ?? "";
+    box.dataset.kind = part?.kind ?? "";
+    box.replaceChildren(
+      ...specs.map((spec) => {
+        const label = document.createElement("label");
+        const name = document.createElement("span");
+        name.textContent = `${spec.label} (${spec.unit})`;
+        const input = document.createElement("input");
+        input.autocomplete = "off";
+        input.id = `spec-${spec.key}`;
+        const id = part!.id;
+        input.addEventListener("change", () => setLimit(id, spec, input));
+        label.append(name, input);
+        return label;
+      }),
+      document.createElement("p"),
+    );
+  }
+  for (const spec of specs) {
+    const input = $<HTMLInputElement>(`spec-${spec.key}`);
+    input.value = shownValue(spec, limit(part!, spec.key));
+    input.removeAttribute("aria-invalid");
+  }
+  const note = box.querySelector("p");
+  if (note && part?.kind === "R") {
+    const [low, high] = [-1, 1].map((s) => formatValue(part.value * (1 + (s * limit(part, "tol")) / 100), "Ω"));
+    note.textContent = `Na prática mede de ${low} a ${high}.`;
+  }
+}
+
+function setLimit(id: string, spec: Spec, input: HTMLInputElement) {
+  const part = state.board.parts.find((p) => p.id === id);
+  const value = parseValue(input.value.replace("%", ""));
+  if (!part || !(value > 0) || (spec.unit === "%" && !SERIES.includes(value))) {
+    input.setAttribute("aria-invalid", "true");
+    $("value-help").classList.add("wrong");
+    $("value-help").textContent = spec.unit === "%" ? `Tolerâncias de catálogo: ${SERIES.join(", ").replaceAll(".", ",")} (%).` : "Não entendi esse número. Exemplos: 20m, 1,5.";
+    return;
+  }
+  change(() => (part.limits = { ...part.limits, [spec.key]: value }));
+}
+
 function drawAbout(part: Part | null) {
-  const code = part?.kind === "R" ? bands(part.value) : null;
-  const meaning = (i: number) => (i === code!.length - 1 ? "tolerância" : i === code!.length - 2 ? "multiplica" : "algarismo");
+  const code = part?.kind === "R" ? bands(part.value, part.limits?.tol) : null;
+  const extra = code && bands(part!.value)!.length - code.length; // 1 quando não há faixa de tolerância
+  const meaning = (i: number) => (i === code!.length - 1 + extra! ? "tolerância" : i === code!.length - 2 + extra! ? "multiplica" : "algarismo");
   $("about").innerHTML = code
     ? `<h3>Faixas de cor</h3><ol>${code.map((band, i) => `<li><i style="background:${BAND[band]}"></i>${band}<span>${meaning(i)}</span></li>`).join("")}</ol>`
     : part
@@ -64,6 +118,7 @@ export function drawProperties() {
   if (kind === "S") $("toggle").textContent = part!.value ? "Abrir chave" : "Fechar chave";
   $<HTMLButtonElement>("rotate").disabled = !selectedPart();
   $<HTMLButtonElement>("delete").disabled = !state.selection;
+  drawSpecs(part);
   drawAbout(part);
 }
 

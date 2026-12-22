@@ -11,6 +11,7 @@ export interface Placed {
   id: string;
   kind: Kind;
   value: number;
+  limits?: Record<string, number>;
   /** Furo do terminal positivo (ânodo nos diodos). */
   a: Hole;
   b: Hole;
@@ -121,9 +122,12 @@ const DIGITS = Object.keys(BAND).slice(0, 10) as Band[];
 
 /**
  * Faixas do resistor: quatro (tolerância dourada, 5%) quando dois algarismos bastam, senão cinco
- * (marrom, 1%). Devolve null quando o valor não tem código de cores.
+ * (marrom, 1%). Com `tolerance`, a última faixa é a dela; sem cor para o valor, fica sem a faixa (como nos 20%).
+ * Devolve null quando o valor não tem código de cores.
  */
-export function bands(ohms: number): Band[] | null {
+const TOLERANCE: Record<number, Band> = { 0.1: "violeta", 0.25: "azul", 0.5: "verde", 1: "marrom", 2: "vermelho", 5: "dourado", 10: "prata" };
+
+export function bands(ohms: number, tolerance?: number): Band[] | null {
   if (!(ohms > 0) || !Number.isFinite(ohms)) return null;
   const rounded = Number(ohms.toPrecision(3));
   const digits = Number(rounded.toPrecision(2)) === rounded ? 2 : 3;
@@ -131,5 +135,8 @@ export function bands(ohms: number): Band[] | null {
   const power = Number(exponent) - (digits - 1);
   const multiplier = power === -1 ? "dourado" : power === -2 ? "prata" : DIGITS[power];
   if (!multiplier) return null;
-  return [...[...mantissa.replace(".", "")].map((d) => DIGITS[Number(d)]), multiplier, digits === 2 ? "dourado" : "marrom"];
+  const code = [...[...mantissa.replace(".", "")].map((d) => DIGITS[Number(d)]), multiplier];
+  if (tolerance === undefined) return [...code, digits === 2 ? "dourado" : "marrom"];
+  const last = TOLERANCE[tolerance];
+  return last ? [...code, last] : code;
 }
