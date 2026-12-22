@@ -1,5 +1,5 @@
 import { Board, emptyInputs, emptyOutputs, glyph, toError, type CompileError, type Outputs } from "./board.ts";
-import type { Board3D, View } from "./board3d.js";
+import type { Board3D, View } from "./board3d/index.ts";
 import { download } from "../download.ts";
 import { EXAMPLES } from "./examples.ts";
 import { colorize, escape } from "./highlight.ts";
@@ -377,7 +377,7 @@ $("#names").addEventListener("click", (e) => {
 drawPins();
 open(initialCode());
 
-import("./board3d.js")
+import("./board3d/index.ts")
   .then(({ Board3D }) => {
     holder.textContent = "";
     view = new Board3D(holder, { chave: toggle, botao: press });
