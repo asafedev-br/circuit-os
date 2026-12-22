@@ -157,7 +157,7 @@ export function drawPart(part: Placed, xa: number, xb: number, cy: number, solut
   const plain = part.kind === "D" || part.kind === "LED";
   const text = (dy: number, content: string) => `<text x="${mid}" y="${cy - dy}" class="label">${content}</text>`;
   // Peça curta leva nome e valor em duas linhas, para caber entre as trilhas.
-  const caption = plain ? text(28, part.id) : span < 80 ? text(42, part.id) + text(28, value) : text(29, `${part.id} ${value}`);
+  const caption = plain ? text(28, part.id) : span < 80 ? text(48, part.id) + text(28, value) : text(29, `${part.id} ${value}`);
   const state = `${part.id === selected ? " on" : ""}${level ? ` ${level}` : ""}`;
   // Terminais até as ilhas e a gota de solda em cada uma.
   const legs = line(`M${xa} ${cy}H${xb}`, "#aeb6c2", 3.5) + [xa, xb].map((x) => dot(x, cy, 4, "#dbe0e8") + dot(x - 1.2, cy - 1.2, 1.2, "#fff")).join("");

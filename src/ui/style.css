@@ -58,7 +58,7 @@ select, .fields input { background: var(--verniz); border: 1px solid var(--trilh
 .long { display: none; }
 
 /* Visor */
-.visor { grid-area: visor; position: relative; min-height: 0; display: grid; grid-template-columns: 230px minmax(0, .8fr) minmax(0, 1.4fr); background: var(--chip); border-radius: 6px; scrollbar-color: var(--apagado) transparent; }
+.visor { grid-area: visor; position: relative; min-height: 0; display: grid; grid-template-columns: 230px minmax(0, 1fr) minmax(0, 492px); background: var(--chip); border-radius: 6px; scrollbar-color: var(--apagado) transparent; }
 .visor > div { min-width: 0; min-height: 0; padding: 10px 16px; display: flex; flex-direction: column; }
 .visor > div + div { border-left: 1px solid var(--chip-linha); }
 .cap { font-size: 12px; color: var(--chip-2); }
@@ -101,11 +101,11 @@ select, .fields input { background: var(--verniz); border: 1px solid var(--trilh
 .scope-tools button:hover { border-color: var(--ciano); }
 input[aria-invalid="true"] { border-color: var(--alerta) !important; border-style: dashed !important; }
 #measure { overflow: auto; min-height: 0; }
-table { width: 100%; border-collapse: collapse; font: 13px var(--mono); font-variant-numeric: tabular-nums; }
+table { width: 100%; max-width: 460px; border-collapse: collapse; font: 14.5px var(--mono); font-variant-numeric: tabular-nums; }
 th, td { text-align: right; padding: 1px 0 1px 8px; border-bottom: 1px solid var(--chip-linha); white-space: nowrap; font-weight: 400; }
 th:first-child { text-align: left; padding-left: 4px; }
 td:first-child:last-child { text-align: left; }
-thead th { font: 600 11px var(--legenda); text-transform: uppercase; letter-spacing: .06em; color: var(--chip-2); }
+thead th { font: 600 12px var(--legenda); text-transform: uppercase; letter-spacing: .06em; color: var(--chip-2); }
 tbody tr[data-row] { cursor: pointer; }
 tbody tr[data-row]:hover, tbody tr.selected { background: #1d212a; }
 tbody tr.selected th { color: var(--ouro); }
@@ -186,7 +186,8 @@ td small { font-size: 10px; color: var(--chip-2); margin-left: 4px; }
 #proto .stamp { font: 600 11px var(--mono); fill: #3a2600; }
 #proto .label.flat { stroke: none; }
 #proto .label { font-size: 12px; paint-order: stroke; stroke: var(--placa); stroke-width: 4; stroke-linejoin: round; }
-#proto .cota { fill: var(--silk2); }
+/* O contorno na cor da bancada apaga o ponto da grade que cairia dentro da medida. */
+#proto .cota { fill: var(--silk2); paint-order: stroke; stroke: var(--mesa); stroke-width: 6; }
 #proto .supply.small { fill: var(--silk2); }
 #proto .rev { text-anchor: end; fill: var(--silk2); font: 600 12px var(--legenda); letter-spacing: .08em; }
 #proto .zone { fill: transparent; }
@@ -253,7 +254,7 @@ td small { font-size: 10px; color: var(--chip-2); margin-left: 4px; }
   .device { padding: 0 28px 24px; gap: 20px; }
   .top { gap: 14px; }
   .brand p, .program > span { display: none; }
-  .visor { grid-template-columns: 210px minmax(0, .8fr) minmax(0, 1.4fr); }
+  .visor { grid-template-columns: 210px minmax(0, 1fr) minmax(0, 1.4fr); }
   #segments li span { display: none; }
   .ports button { min-width: 44px; }
   .ports button > span { font-size: 0; }
@@ -286,6 +287,17 @@ td small { font-size: 10px; color: var(--chip-2); margin-left: 4px; }
   .ports button > span { font-size: 11px; }
   .visor { grid-template-columns: minmax(0, 1fr); }
   .visor > div + div { border-left: 0; border-top: 1px solid var(--chip-linha); }
+  /* Tensão, corrente e potência lado a lado, para a bancada subir. */
+  .visor > .readout { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; align-items: end; column-gap: 8px; padding-block: 8px; }
+  .readout > .cap, #segments { grid-column: 1 / -1; }
+  .readout dl { display: contents; }
+  .volts { margin: 0; gap: 4px; }
+  .volts b { font-size: 28px; }
+  .volts i { font-size: 15px; }
+  .visor > .diag { padding-block: 8px; }
+  #findings li.vazio, #findings li.ok { font-size: 16px; }
+  #findings li.ok p { display: none; }
+  table { font-size: 13px; }
   /* Indicadores e tabela ficam recolhidos para a bancada aparecer logo. */
   .visor:not(.open) #segments, .visor:not(.open) .screen { display: none; }
   #segments { margin-top: 10px; }
