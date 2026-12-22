@@ -169,6 +169,8 @@ td small { font-size: 10px; color: var(--chip-2); margin-left: 4px; }
 .part text tspan + tspan, .part text .val { fill: var(--silk2); font-weight: 400; }
 .flow { fill: var(--ciano); pointer-events: none; }
 .lamp { fill: #ff3b30; pointer-events: none; }
+/* Luz do LED aceso no esquema: dois discos chapados, sem desfoque. */
+.glow { fill: #ff5a48; opacity: .16; pointer-events: none; }
 .halo { fill: none; stroke: var(--alerta); stroke-width: 2; pointer-events: none; }
 .ghost, .ghost * { stroke: var(--ciano); opacity: .8; pointer-events: none; }
 .cursor, .anchor { fill: none; stroke: var(--silk); stroke-width: 2; pointer-events: none; }
@@ -178,6 +180,7 @@ td small { font-size: 10px; color: var(--chip-2); margin-left: 4px; }
 #proto { flex: none; margin: auto; user-select: none; }
 #proto text { text-anchor: middle; font: 500 12px var(--mono); fill: var(--silk); }
 #proto .mark { font-size: 15px; }
+#proto .stamp { font: 600 11px var(--mono); fill: #3a2600; }
 #proto .label.flat { stroke: none; }
 #proto .label { font-size: 12px; paint-order: stroke; stroke: var(--placa); stroke-width: 4; stroke-linejoin: round; }
 #proto .cota { fill: var(--silk2); }
@@ -293,7 +296,8 @@ td small { font-size: 10px; color: var(--chip-2); margin-left: 4px; }
   .sheet { flex: none; height: 320px; }
   .sheet:has(#proto-scroll:not([hidden])) { height: 270px; }
   .bench { padding: 4px; }
-  #proto text, #proto .label { font-size: 13px; }
+  #proto text, #proto .label { font-size: 14px; }
+  #proto .stamp { font-size: 11px; }
   #proto .mark { font-size: 16px; }
   .under { flex-wrap: wrap; }
   #hint { order: 1; width: 100%; }

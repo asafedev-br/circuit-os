@@ -8,7 +8,7 @@ import type { Kind } from "../engine/types.ts";
 import { formatValue, parseValue } from "../engine/units.ts";
 import { decoration } from "./deco.ts";
 import { drawProtoboard, tone } from "./protoview.ts";
-import { INFO, SYMBOL, lever } from "./symbols.ts";
+import { INFO, SYMBOL, lever, symbol } from "./symbols.ts";
 
 const CELL = 20;
 const COLS = 32;
@@ -125,7 +125,7 @@ function legend(max: number) {
 
 function partMarkup(part: Part, extra = ""): string {
   const [x, y] = [part.at[0] * CELL, part.at[1] * CELL];
-  return `<g transform="translate(${x} ${y}) rotate(${part.turn * 90})" ${extra}>${SYMBOL[part.kind]}${part.kind === "S" ? lever(part.value === 1) : ""}</g>`;
+  return `<g transform="translate(${x} ${y}) rotate(${part.turn * 90})" ${extra}>${symbol(part.kind, part.turn % 4)}${part.kind === "S" ? lever(part.value === 1) : ""}</g>`;
 }
 
 /** Pior nível de problema de cada peça. */
@@ -153,7 +153,9 @@ function sizeProto() {
   if (view === "proto" && width && room.clientWidth) {
     const fits = Math.min(room.clientWidth / width, room.clientHeight > 200 ? room.clientHeight / height : Infinity);
     // A serigrafia nunca fica com menos de 11 px na tela; abaixo dessa escala, a placa rola.
-    const scale = Math.max(innerWidth <= 900 ? 0.85 : 0.92, Math.min(2.4, fits));
+    // No celular vale encolher mais um pouco quando isso já basta para a placa caber inteira.
+    const floor = innerWidth > 900 ? 0.92 : fits >= 0.79 ? fits : 0.85;
+    const scale = Math.max(floor, Math.min(2.4, fits));
     protoEl.style.width = `${Math.floor(width * scale)}px`;
     protoEl.style.height = `${Math.floor(height * scale)}px`;
   }
@@ -245,10 +247,13 @@ function drawBoard() {
     const mid: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     out.push(`<g class="${classes}" data-part="${i}">`);
     out.push(`<path class="hit wide" d="M${px(a)}L${px(b)}"/>`);
-    const outline = (name: string) => `<rect class="${name}" x="${Math.min(a[0], b[0]) * CELL - (a[0] === b[0] ? 20 : 8)}" y="${Math.min(a[1], b[1]) * CELL - (a[1] === b[1] ? 20 : 8)}" width="${Math.abs(b[0] - a[0]) * CELL + (a[0] === b[0] ? 40 : 16)}" height="${Math.abs(b[1] - a[1]) * CELL + (a[1] === b[1] ? 40 : 16)}" rx="3"/>`;
+    // O LED tem setas que saem do símbolo: o contorno dele é mais folgado.
+    const pad = part.kind === "LED" ? 26 : 20;
+    const outline = (name: string) => `<rect class="${name}" x="${Math.min(a[0], b[0]) * CELL - (a[0] === b[0] ? pad : 8)}" y="${Math.min(a[1], b[1]) * CELL - (a[1] === b[1] ? pad : 8)}" width="${Math.abs(b[0] - a[0]) * CELL + (a[0] === b[0] ? pad * 2 : 16)}" height="${Math.abs(b[1] - a[1]) * CELL + (a[1] === b[1] ? pad * 2 : 16)}" rx="3"/>`;
     if (active) out.push(outline("courtyard"));
     const [cx, cy] = [mid[0] * CELL, mid[1] * CELL];
     if (flagged.get(part.id) === "erro") out.push(outline("halo"));
+    if (lit) out.push(`<circle class="glow" cx="${cx}" cy="${cy}" r="24"/><circle class="glow" cx="${cx}" cy="${cy}" r="16"/>`);
     if (lit) out.push(`<path class="lamp" transform="translate(${a[0] * CELL} ${a[1] * CELL}) rotate(${part.turn * 90})" d="M30-11 50 0 30 11Z"/>`);
     out.push(partMarkup(part, `class="symbol"`));
     if (reading && Math.abs(reading.i) > 1e-7 && !report.alternating) {
@@ -260,8 +265,8 @@ function drawBoard() {
     const vertical = part.turn % 2 === 1;
     // Peça com erro tem um anel em volta: o nome sai de cima dele.
     const ringed = flagged.get(part.id) === "erro";
-    const tx = mid[0] * CELL + (vertical ? (ringed || part.kind === "LED" ? 30 : 24) : 0);
-    const ty = mid[1] * CELL + (vertical ? -2 : -26);
+    const tx = mid[0] * CELL + (vertical ? (part.kind === "LED" ? 33 : ringed ? 30 : 24) : 0);
+    const ty = mid[1] * CELL + (vertical ? -2 : part.kind === "LED" ? -33 : ringed ? -28 : -26);
     const value =
       part.kind === "S" ? (part.value ? "fechada" : "aberta")
       : part.kind === "AC" ? `${formatValue(part.value, "V")} ${formatValue(part.freq ?? 60, "Hz")}`

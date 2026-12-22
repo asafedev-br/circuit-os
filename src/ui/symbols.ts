@@ -3,7 +3,7 @@ import type { Kind } from "../engine/types.ts";
 /** Desenho de cada componente, deitado, entre (0,0) e (80,0). */
 export const SYMBOL: Record<Kind, string> = {
   R: '<path d="M0 0H20l3-9 7 18 7-18 7 18 7-18 6 9h23"/>',
-  V: '<path d="M0 0H24M56 0H80"/><circle cx="40" cy="0" r="16"/><path d="M29 0h8m-4-4v8M46 0h8"/>',
+  V: '<path d="M0 0H24M56 0H80"/><circle cx="40" cy="0" r="16"/><path d="M29 0h8m-4-4v8M45 0h8"/>',
   I: '<path d="M0 0H24M56 0H80"/><circle cx="40" cy="0" r="16"/><path d="M31 0h17m-6-5 6 5-6 5"/>',
   C: '<path d="M0 0H35M45 0H80M35-14V14M45-14V14"/>',
   L: '<path d="M0 0H18a5.5 7 0 0 1 11 0a5.5 7 0 0 1 11 0a5.5 7 0 0 1 11 0a5.5 7 0 0 1 11 0H80"/>',
@@ -12,6 +12,19 @@ export const SYMBOL: Record<Kind, string> = {
   S: '<path d="M0 0H26M54 0H80"/><circle cx="28" cy="0" r="3"/><circle cx="52" cy="0" r="3"/>',
   AC: '<path d="M0 0H24M56 0H80"/><circle cx="40" cy="0" r="16"/><path d="M31 0c3-9 6-9 9 0s6 9 9 0"/>',
 };
+
+/**
+ * Símbolo de uma peça girada `turn` quartos de volta. O sinal de menos e a onda da senoide
+ * giram de volta, senão em pé o menos vira um traço que parece terminal.
+ */
+export function symbol(kind: Kind, turn: number): string {
+  if (!turn || (kind !== "V" && kind !== "AC")) return SYMBOL[kind];
+  const upright = (cx: number, d: string) => `<path transform="rotate(${-90 * turn} ${cx} 0)" d="${d}"/>`;
+  const rest = '<path d="M0 0H24M56 0H80"/><circle cx="40" cy="0" r="16"/>';
+  return kind === "V"
+    ? `${rest}<path d="M29 0h8m-4-4v8"/>${upright(49, "M45 0h8")}`
+    : `${rest}${upright(40, "M31 0c3-9 6-9 9 0s6 9 9 0")}`;
+}
 
 /** Alavanca da chave, desenhada conforme o estado. */
 export const lever = (closed: boolean) => `<path d="${closed ? "M28 0H52" : "M28 0 49-13"}"/>`;
