@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fit, netlist, nextId, parseBoard, route, type Board } from "../src/engine/board.ts";
 import { analyze } from "../src/engine/diagnose.ts";
+import { suggestDuration } from "../src/engine/solve.ts";
 import { EXAMPLES } from "../src/engine/examples.ts";
 import { formatValue, parseValue } from "../src/engine/units.ts";
 
@@ -92,5 +93,14 @@ describe("chave, senoide e arquivos hostis", () => {
     const v = { id: "V1", kind: "V" as const, a: "a", b: "0", value: 5 };
     const codes = analyze([v, { id: "R1", kind: "R", a: "a", b: "a", value: 1 }, { id: "S1", kind: "S", a: "a", b: "0", value: 1 }]).findings.map((f) => f.code);
     expect(codes).toEqual(expect.arrayContaining(["peca-em-curto", "laco"]));
+  });
+});
+
+describe("duração sugerida", () => {
+  it("segue a constante de tempo ou o período", () => {
+    expect(suggestDuration(netlist(EXAMPLES.rc.board).parts)).toBeCloseTo(0.005);
+    expect(suggestDuration(netlist(EXAMPLES.rl.board).parts)).toBeCloseTo(0.005);
+    expect(suggestDuration(netlist(EXAMPLES.senoide.board).parts)).toBeCloseTo(0.005);
+    expect(suggestDuration(netlist(EXAMPLES.led.board).parts)).toBe(0.005);
   });
 });

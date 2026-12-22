@@ -13,6 +13,7 @@ Monte um circuito no navegador, veja tensões e correntes e receba um diagnósti
 - Cor do fio mostra a tensão; os pontos andando mostram o sentido e a intensidade da corrente.
 - Diagnóstico: curto, falta de terra, terminal solto, laço sem resistência, corrente sem retorno, resistor acima da potência, LED com corrente demais (com sugestão de resistor) ou invertido.
 - Fonte senoidal com picos, potência média e a entrada tracejada no gráfico: dá para ver um filtro atenuando.
+- **Ajustar ao circuito** escolhe a duração do gráfico pela constante de tempo.
 - **Copiar link** compartilha o circuito dentro do próprio endereço, sem servidor.
 - Salva no navegador, abre e grava arquivo JSON, exporta SVG.
 - Funciona com mouse, toque ou teclado.

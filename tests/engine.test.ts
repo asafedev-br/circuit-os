@@ -106,3 +106,11 @@ describe("diagnóstico", () => {
     expect(nextE12(10)).toBe(10);
   });
 });
+
+describe("duração muito maior que a constante de tempo", () => {
+  it("não faz o capacitor oscilar", () => {
+    const values = transient([p("V1", "V", "a", "0", 5), p("R1", "R", "a", "c", 1000), p("C1", "C", "c", "0", 1e-6)], 100, 1000).map((s) => s.nodes.c);
+    for (const v of values) expect(v).toBeLessThanOrEqual(5.001);
+    for (let n = 1; n < values.length; n++) expect(values[n]).toBeGreaterThanOrEqual(values[n - 1] - 1e-9);
+  });
+});

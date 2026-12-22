@@ -1,7 +1,7 @@
 import { fit, netlist, nextId, parseBoard, route, terminals, type Board, type Part, type Point } from "../engine/board.ts";
 import { analyze, type Report } from "../engine/diagnose.ts";
 import { EXAMPLES } from "../engine/examples.ts";
-import { transient, type Sample } from "../engine/solve.ts";
+import { suggestDuration, transient, type Sample } from "../engine/solve.ts";
 import type { Kind } from "../engine/types.ts";
 import { formatValue, parseValue } from "../engine/units.ts";
 import { INFO, SYMBOL, lever } from "./symbols.ts";
@@ -392,6 +392,15 @@ boardEl.addEventListener("pointerdown", (event) => {
   else select({ type: "ground", index: Number(ground) });
 });
 
+// No celular o dedo rola a bancada; só prende a tela quando começa em cima de uma peça ou desenhando.
+boardEl.addEventListener(
+  "touchstart",
+  (event) => {
+    if (tool !== "select" || (event.target as Element).closest("[data-part]")) event.preventDefault();
+  },
+  { passive: false },
+);
+
 boardEl.addEventListener("pointermove", (event) => {
   const point = pointAt(event);
   if (same(point, cursor) && showCursor === (tool !== "select")) return;
@@ -484,6 +493,11 @@ picker.onchange = () => {
 };
 
 $<HTMLInputElement>("duration").value = String(duration).replace(".", ",");
+$("fit").onclick = () => {
+  duration = suggestDuration(netlist(board).parts);
+  $<HTMLInputElement>("duration").value = String(duration).replace(".", ",");
+  drawScope();
+};
 $<HTMLInputElement>("duration").onchange = (event) => {
   const input = event.target as HTMLInputElement;
   const value = parseValue(input.value);

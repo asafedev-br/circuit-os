@@ -158,8 +158,12 @@ export function transient(parts: Component[], duration: number, steps = 500): Sa
   for (const c of parts) if (c.kind === "C" || c.kind === "L") memory[c.id] = { v: 0, i: 0 };
 
   const samples: Sample[] = [];
+  // Com passo grande demais para o circuito, o trapézio oscila em torno do valor certo.
+  // Nesse caso todos os passos usam Euler implícito, menos preciso, mas estável.
+  const fastest = fastestConstant(parts);
+  const coarse = dt > fastest;
   for (let n = 1; n <= steps; n++) {
-    const solution = solve(parts, { dt, memory, first: n === 1, t: n * dt });
+    const solution = solve(parts, { dt, memory, first: coarse || n === 1, t: n * dt });
     for (const id of Object.keys(memory)) {
       const { v, i } = solution.parts[id];
       memory[id] = { v, i };
@@ -167,4 +171,26 @@ export function transient(parts: Component[], duration: number, steps = 500): Sa
     samples.push({ t: n * dt, ...solution });
   }
   return samples;
+}
+
+/** Menor constante de tempo, estimada com o menor resistor. Sem C nem L, não há limite. */
+function fastestConstant(parts: Component[]): number {
+  const resistors = parts.filter((c) => c.kind === "R").map((c) => c.value);
+  const low = Math.min(...resistors), high = resistors.reduce((sum, r) => sum + r, 0);
+  const taus = parts
+    .filter((c) => c.kind === "C" || c.kind === "L")
+    .map((c) => (c.kind === "C" ? (resistors.length ? low : 1) * c.value : c.value / (high || 1)));
+  return taus.length ? Math.min(...taus) : Infinity;
+}
+
+/**
+ * Duração que mostra bem a resposta: cinco períodos da fonte senoidal mais lenta ou,
+ * sem ela, cinco vezes a maior constante de tempo (estimada com a soma das resistências).
+ */
+export function suggestDuration(parts: Component[]): number {
+  const frequencies = parts.filter((c) => c.kind === "AC").map((c) => c.freq ?? 60);
+  if (frequencies.length) return 5 / Math.min(...frequencies);
+  const ohms = parts.filter((c) => c.kind === "R").reduce((sum, c) => sum + c.value, 0) || 1;
+  const taus = parts.filter((c) => c.kind === "C" || c.kind === "L").map((c) => (c.kind === "C" ? ohms * c.value : c.value / ohms));
+  return taus.length ? Number((5 * Math.max(...taus)).toPrecision(2)) : 0.005;
 }
