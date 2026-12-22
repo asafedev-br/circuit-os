@@ -20,9 +20,9 @@ const line = (d: string, color: string, width: number, extra = "") => `<path d="
 const SHADE = "#04122a";
 const shadow = (x: number, y: number, w: number, h: number, rx: number) => box(x, y + 3, w, h, rx, SHADE, ' opacity=".45"');
 
-/** Luz do LED aceso sobre a placa: dois discos chapados, desenhados por baixo das trilhas. */
+/** Luz do LED aceso: um halo macio por cima de tudo, para nenhuma trilha ou rótulo cortar a borda. */
 export function glow(part: Placed, mid: number, cy: number, solution: Solution | null): string {
-  return isLit(part, solution) ? dot(mid, cy, 30, "#ff5a48", ' opacity=".14"') + dot(mid, cy, 21, "#ff6b52", ' opacity=".28"') : "";
+  return isLit(part, solution) ? dot(mid, cy, 36, "url(#luz-led)", ' pointer-events="none"') : "";
 }
 
 /** LED de 5 mm: aba com o lado chato no cátodo, cúpula e brilho do plástico. */

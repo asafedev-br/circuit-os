@@ -81,11 +81,6 @@ export function drawProtoboard(plan: Layout, solution: Solution | null, selected
     `<rect y="4" width="${width}" height="${height}" rx="10" fill="#051530"/>`,
     `<rect width="${width}" height="${height}" rx="10" style="fill:var(--placa)" stroke="#5a8bcc"/>`,
   ];
-  // A luz dos LEDs acesos cai sobre a placa, por baixo das trilhas e das ilhas.
-  for (const part of plan.parts) {
-    const span = places.spans.get(part.id)!;
-    out.push(glow(part, (x(span.a) + x(span.b)) / 2, ROW, solution));
-  }
   let mounts = "";
   for (const mx of [12, width - 12]) for (const my of [12, height - 12]) mounts += ring(mx, my, 5);
   out.push(`<path d="${mounts}" style="fill:var(--mesa);stroke:var(--ouro)" stroke-width="3"/>`);
@@ -118,7 +113,7 @@ export function drawProtoboard(plan: Layout, solution: Solution | null, selected
     if (node === undefined) return;
     const upper = cy === PLUS;
     const from = mid + (upper === (plan.supply?.a.row === "+") ? -30 : 30);
-    const start = plan.supply ? `M84 ${from}H94V${cy + (upper ? CUT : -CUT)}L102 ${cy}` : `M${first} ${cy}`;
+    const start = plan.supply ? `M84 ${from}H102V${cy + (upper ? CUT : -CUT)}L110 ${cy}` : `M${first} ${cy}`;
     out.push(trace(`${start}H${last}`, ink(node), 8));
     // O nome do barramento fica depois da ponta, onde nenhuma trilha passa.
     out.push(`<text x="${width - 22}" y="${cy + 4}">${name}</text>`);
@@ -150,6 +145,11 @@ export function drawProtoboard(plan: Layout, solution: Solution | null, selected
   for (const part of plan.parts) {
     const span = places.spans.get(part.id)!;
     out.push(drawPart(part, x(span.a), x(span.b), ROW, solution, selected, flagged.get(part.id)));
+  }
+  out.push(`<defs><radialGradient id="luz-led"><stop offset=".2" stop-color="#ff6b52" stop-opacity=".38"/><stop offset=".6" stop-color="#ff5a48" stop-opacity=".14"/><stop offset="1" stop-color="#ff5a48" stop-opacity="0"/></radialGradient></defs>`);
+  for (const part of plan.parts) {
+    const span = places.spans.get(part.id)!;
+    out.push(glow(part, (x(span.a) + x(span.b)) / 2, ROW, solution));
   }
   if (!plan.parts.length && !plan.supply) out.push(`<text x="${width / 2}" y="${ROW}" class="label">Placa vazia. Monte o circuito no Esquema.</text>`);
 
