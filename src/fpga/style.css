@@ -1,0 +1,105 @@
+/* Área FPGA: mesma placa do Circuit OS. Painéis pretos em volta, bancada azul com furos no meio. */
+.device.fpga {
+  grid-template-columns: minmax(0, 1fr) clamp(380px, 34vw, 500px);
+  grid-template-rows: 76px minmax(0, 1fr) auto auto;
+  grid-template-areas: "top top" "mesa editor" "io editor" "pins editor";
+  gap: 16px 24px; min-height: 760px;
+}
+.areas a { font: 600 14px var(--legenda); text-transform: uppercase; letter-spacing: .06em; color: var(--silk); text-decoration: none; padding: 5px 16px; border-radius: 2px; }
+.areas a[aria-current="page"] { background: var(--ouro); color: var(--chip); }
+
+.mesa { grid-area: mesa; position: relative; min-width: 0; min-height: 0; background: var(--mesa) radial-gradient(circle, #2b578f 1.6px, #0000 2.2px) 0 0 / 22px 22px; border: 1.5px solid #b9cae6; border-radius: 4px; overflow: hidden; }
+#board3d { position: absolute; inset: 0; }
+#board3d canvas { display: block; touch-action: none; }
+.loading { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; color: var(--silk); max-width: 46ch; margin: auto; }
+.cameras { position: absolute; left: 8px; top: 8px; display: flex; flex-wrap: wrap; gap: 3px; background: var(--chip); border-radius: 4px; padding: 3px; }
+.cameras button { font: 600 12px var(--legenda); text-transform: uppercase; letter-spacing: .06em; padding: 4px 10px; border-radius: 2px; }
+.cameras button[aria-pressed="true"] { background: var(--ouro); color: var(--chip); }
+.cameras button:hover:not([aria-pressed="true"]) { color: var(--ciano); }
+.mesa #hint { position: absolute; left: 12px; bottom: 8px; right: 12px; font-size: 13px; color: #d5e2f7; pointer-events: none; }
+.rotulos { position: absolute; inset: 0; pointer-events: none; }
+.rot { font: 500 11px var(--mono); color: var(--silk); background: var(--chip); border-radius: 2px; padding: 1px 5px; }
+.rot.mini, .rot.letra, #board3d:not(.com-nomes) .rot.nome { display: none; }
+#board3d.com-nomes .rot.mini, #board3d.com-nomes.perto .rot.letra { display: block; }
+.dica3d { position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap; font: 11px var(--mono); background: var(--chip); border: 1px solid var(--ciano); color: var(--ciano); border-radius: 3px; padding: 3px 8px; }
+.dica3d b { font-weight: 500; }
+
+.io { grid-area: io; display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8px 28px; background: var(--chip); border-radius: 6px; padding: 10px 16px; }
+#hex { display: flex; gap: 4px; margin-top: 2px; }
+#hex svg { width: 24px; height: 40px; }
+#hex path, #hex circle { fill: #2a2e37; }
+#hex .on { fill: #ff4a3d; }
+#leds { display: flex; gap: 6px; margin-top: 12px; }
+#leds i { width: 11px; height: 16px; border-radius: 2px; background: #2a2e37; }
+#leds i.on { background: #3dff7a; }
+#leds i:nth-child(2), #leds i:nth-child(6) { margin-right: 6px; }
+.clock .row { display: flex; gap: 6px; margin-top: 4px; }
+.clock button, .clock select { border: 1.5px solid var(--trilha); border-radius: 3px; background: var(--chip); padding: 4px 10px; font-size: 13px; }
+.clock button[aria-pressed="true"] { background: var(--ciano); border-color: var(--ciano); color: var(--chip); }
+.clock button:hover:not(:disabled) { border-color: var(--silk); }
+.clock :disabled { color: #737b8a; border-color: var(--chip-linha); }
+#clock-state { font: 11px var(--mono); color: var(--chip-2); margin-top: 4px; min-height: 15px; }
+.bounce { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--chip-2); margin-left: auto; align-self: center; }
+
+/* Chaves e botões como teclas do instrumento, com o pino de cada uma. */
+.pins { grid-area: pins; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)) 12px repeat(3, minmax(0, 1.35fr)); gap: 6px; }
+.pins > i { grid-column: auto; }
+.pins button { display: grid; justify-items: center; gap: 5px; padding: 7px 0 6px; background: var(--chip); border: 1.5px solid var(--trilha); border-radius: 4px; min-width: 0; touch-action: manipulation; user-select: none; }
+.pins button:hover { border-color: var(--silk); }
+.pins b { font: 600 13px var(--legenda); letter-spacing: .04em; white-space: nowrap; }
+.pins small { font: 10px var(--mono); color: var(--chip-2); }
+.pins .lever { width: 16px; height: 30px; border-radius: 3px; background: #05060a; position: relative; box-shadow: inset 0 0 0 1px var(--trilha); }
+.pins .lever::after { content: ""; position: absolute; left: 2px; right: 2px; bottom: 2px; height: 12px; border-radius: 2px; background: var(--terra); transition: transform .12s ease-out; }
+.pins .cap-btn { width: 26px; height: 26px; margin: 2px 0; border-radius: 50%; background: #2b2e36; border: 3px solid var(--terra); }
+.pins button[aria-pressed="true"] { border-color: var(--ouro); }
+.pins button[aria-pressed="true"] b { color: var(--ouro); }
+.pins button[aria-pressed="true"] .lever::after { transform: translateY(-14px); background: var(--ouro); }
+.pins button[aria-pressed="true"] .cap-btn { background: var(--ouro); border-color: var(--ouro); }
+
+.editor { grid-area: editor; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; background: var(--chip); border: 1.5px solid var(--chip-linha); border-radius: 4px; padding: 12px; }
+.editor-head { display: flex; align-items: center; gap: 12px; }
+.editor-head .cap { text-transform: none; font-family: var(--mono); font-weight: 500; color: var(--silk); }
+#state { font-size: 12px; color: var(--chip-2); margin-right: auto; }
+#state.dirty { color: var(--ouro); }
+#state.bad { color: var(--alerta); }
+#load { background: var(--ouro); color: var(--chip); border-radius: 3px; padding: 7px 14px; font: 700 14px var(--legenda); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+#load:hover { background: var(--silk); }
+#example-hint { font-size: 13px; color: #c5ccd8; }
+#example-hint:empty { display: none; }
+.code { flex: 1; min-height: 0; display: flex; background: var(--verniz); border: 1px solid var(--trilha); border-radius: 3px; overflow: hidden; }
+.code pre, .code textarea { margin: 0; font: 12.5px/19px var(--mono); tab-size: 2; white-space: pre; letter-spacing: 0; font-variant-ligatures: none; }
+#gutter { overflow: hidden; padding: 8px 8px 24px; text-align: right; color: #6f7786; min-width: 40px; }
+#gutter .bad { display: inline-block; background: var(--alerta); color: var(--chip); border-radius: 2px; padding: 0 3px; }
+.code-area { position: relative; flex: 1; min-width: 0; }
+#paint, #source { position: absolute; inset: 0; padding: 8px 8px 24px; }
+#paint { overflow: hidden; pointer-events: none; }
+#source { width: 100%; height: 100%; resize: none; border: 0; background: none; color: transparent; caret-color: var(--silk); overflow: auto; }
+#source:focus-visible { outline: 2px solid var(--silk); outline-offset: -2px; }
+#paint .k { color: var(--ciano); }
+#paint .s { color: var(--ouro); }
+#paint .c { color: #7f8899; }
+#paint .line-bad { background: #4a2e0c; }
+#report { max-height: 30%; overflow: auto; font-size: 13px; line-height: 1.35; display: grid; gap: 6px; flex: none; }
+#report p.erro strong, #report p.aviso strong { color: var(--alerta); margin-right: 6px; }
+#report p.ok { color: var(--chip-2); }
+#report button { text-align: left; }
+#report .goto { color: var(--ciano); text-decoration: underline; text-underline-offset: 3px; margin-left: 6px; }
+
+@media (max-width: 1180px) {
+  .device.fpga { padding: 0 24px 20px; gap: 14px 16px; grid-template-columns: minmax(0, 1fr) 380px; }
+  .bounce { margin-left: 0; }
+}
+@media (max-width: 900px) {
+  .device.fpga { height: auto; min-height: 0; padding: 0 16px 24px; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "top" "mesa" "pins" "io" "editor"; }
+  .fpga .top { padding-top: 38px; }
+  .fpga .ports { justify-content: flex-start; gap: 18px; }
+  .mesa { height: 320px; }
+  .mesa #hint { display: none; }
+  .cameras button { padding: 4px 7px; }
+  .pins { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .pins > i { display: none; }
+  .code { flex: none; height: 440px; }
+  #report { max-height: none; }
+  .code textarea, .code pre { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .pins .lever::after { transition: none; } }
