@@ -288,15 +288,20 @@ td small { font-size: 10px; color: var(--chip-2); margin-left: 4px; }
   .visor { grid-template-columns: minmax(0, 1fr); }
   .visor > div + div { border-left: 0; border-top: 1px solid var(--chip-linha); }
   /* Tensão, corrente e potência lado a lado, para a bancada subir. */
-  .visor > .readout { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; align-items: end; column-gap: 8px; padding-block: 8px; }
+  .visor > .readout { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; align-items: start; column-gap: 8px; padding-block: 8px; }
   .readout > .cap, #segments { grid-column: 1 / -1; }
   .readout dl { display: contents; }
-  .volts { margin: 0; gap: 4px; }
-  .volts b { font-size: 28px; }
-  .volts i { font-size: 15px; }
+  /* Uma linha de rótulos e, abaixo, uma de valores, todos do mesmo corpo. */
+  .volts { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: baseline; gap: 0 4px; margin: 0; }
+  .volts::before { content: "Tensão"; grid-column: 1 / -1; font: 600 11px/16px var(--legenda); text-transform: uppercase; letter-spacing: .06em; color: var(--chip-2); }
+  .readout dt { line-height: 16px; }
+  .volts b, .readout dd b { font: 400 22px/28px var(--mono); letter-spacing: -.02em; }
+  .volts i { font-size: 13px; }
   .visor > .diag { padding-block: 8px; }
   #findings li.vazio, #findings li.ok { font-size: 16px; }
   #findings li.ok p { display: none; }
+  /* Recolhido: o primeiro problema inteiro, os demais só no título. */
+  .visor:not(.open) #findings li + li > .mend, .visor:not(.open) #findings li + li button > span { display: none; }
   table { font-size: 13px; }
   /* Indicadores e tabela ficam recolhidos para a bancada aparecer logo. */
   .visor:not(.open) #segments, .visor:not(.open) .screen { display: none; }
