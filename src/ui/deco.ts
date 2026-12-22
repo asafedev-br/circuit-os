@@ -32,5 +32,5 @@ export function decoration(width = 1440, height = 900): string {
       }
     }
   }
-  return `<path d="${traces}" fill="none" stroke="#17427c" stroke-width="4" stroke-linejoin="round"/><path d="${vias}" fill="#0a2652" stroke="#2d5c9c" stroke-width="1.6"/>`;
+  return `<path d="${traces}" fill="none" stroke="#15171d" stroke-width="4" stroke-linejoin="round"/><path d="${vias}" fill="#08090b" stroke="#262a33" stroke-width="1.6"/>`;
 }

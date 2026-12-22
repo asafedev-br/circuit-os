@@ -1,8 +1,8 @@
 /* A tela é uma placa de circuito impresso: verniz azul, ilhas douradas, serigrafia branca.
    Cada cor tem um papel: ouro é solda e seleção, coral é positivo, cinza é terra, ciano é sinal. */
 :root {
-  --verniz: #0f356b; --mesa: #0a2652; --placa: #134080; --trilha: #3f6aa6; --ouro: #f2cf6b;
-  --silk: #f3f6fb; --silk2: #b9cae6; --chip: #111318; --chip-linha: #2a2e37; --chip-2: #9aa2b1; --apagado: #444a56;
+  --verniz: #08090b; --mesa: #0a2652; --placa: #134080; --trilha: #343946; --ouro: #f2cf6b;
+  --silk: #f3f6fb; --silk2: #a3a9b6; --chip: #111318; --chip-linha: #2a2e37; --chip-2: #9aa2b1; --apagado: #444a56;
   --coral: #ff6b6b; --meio: #ffb27a; --terra: #d3d8e0; --ciano: #4fd8ff; --alerta: #ff9f1c; --zero: #8fa6c4;
   --legenda: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
   --texto: Barlow, system-ui, sans-serif;
@@ -33,7 +33,7 @@ button:disabled { cursor: default; }
 /* Furos de fixação nos quatro cantos. */
 .device::before {
   content: ""; position: absolute; inset: 3px; pointer-events: none;
-  --furo: radial-gradient(circle, var(--mesa) 0 4px, var(--ouro) 4.5px 8px, var(--verniz) 8.5px 13px, #0000 13.5px);
+  --furo: radial-gradient(circle, var(--verniz) 0 4px, var(--ouro) 4.5px 8px, var(--verniz) 8.5px 13px, #0000 13.5px);
   background: var(--furo) left top, var(--furo) right top, var(--furo) left bottom, var(--furo) right bottom;
   background-size: 28px 28px; background-repeat: no-repeat;
 }
@@ -47,15 +47,15 @@ button:disabled { cursor: default; }
 .views button[aria-pressed="true"] { background: var(--ouro); color: var(--chip); }
 .program { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .program > span { font-size: 12px; color: var(--silk2); }
-select, .fields input { background: var(--chip); border: 1px solid var(--trilha); border-radius: 3px; padding: 6px 8px; font-family: var(--mono); font-size: 13px; }
+select, .fields input { background: var(--verniz); border: 1px solid var(--trilha); border-radius: 3px; padding: 6px 8px; font-family: var(--mono); font-size: 13px; }
 .program select { flex: 0 1 320px; width: 320px; max-width: 320px; min-width: 0; }
 .ports { display: flex; gap: 8px; margin-left: auto; }
 .ports button { display: grid; justify-items: center; gap: 4px; min-width: 56px; font-size: 11px; line-height: 1; white-space: nowrap; }
 .ports svg { width: 44px; height: 28px; padding: 4px 12px; background: var(--chip); border-radius: 3px; fill: none; stroke: var(--silk); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .ports button:hover:not(:disabled) svg { stroke: var(--ciano); }
 .ports button:active:not(:disabled) svg { transform: translateY(1px); }
-.ports button:disabled { color: #8ba3c9; }
-.ports button:disabled svg { background: var(--mesa); stroke: #8ba3c9; }
+.ports button:disabled { color: #666d7b; }
+.ports button:disabled svg { background: var(--chip); stroke: #666d7b; }
 .long { display: none; }
 
 /* Visor */
@@ -132,7 +132,8 @@ td small { font-size: 10px; color: var(--chip-2); margin-left: 4px; }
 #probe { font: 11px var(--mono); margin-top: 4px; }
 
 /* Bancada: área da placa, delimitada como um contorno de serigrafia. */
-.bench { grid-area: bench; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--mesa); border: 1.5px solid var(--silk2); border-radius: 4px; padding: 8px; }
+/* Só a bancada é azul: os painéis em volta ficam pretos para o circuito se destacar. */
+.bench { --trilha: #3f6aa6; --silk2: #b9cae6; grid-area: bench; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--mesa); border: 1.5px solid var(--silk2); border-radius: 4px; padding: 8px; }
 .sheet { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; }
 #board { width: 100%; height: 100%; touch-action: manipulation; user-select: none; }
 #board[hidden] { display: none; }
@@ -194,7 +195,7 @@ td small { font-size: 10px; color: var(--chip-2); margin-left: 4px; }
 #proto .tip text { font-size: 13px; text-anchor: start; fill: var(--ciano); }
 
 /* Peça selecionada e o trimpot que ajusta o valor. */
-#properties { grid-area: knob; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--mesa); border: 1.5px solid var(--silk2); border-radius: 4px; scrollbar-width: thin; }
+#properties { grid-area: knob; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--chip); border: 1.5px solid var(--chip-linha); border-radius: 4px; scrollbar-width: thin; }
 .part-name { border-bottom: 1.5px solid var(--trilha); padding-bottom: 8px; }
 .part-name h2 { font: 700 26px/1.1 var(--legenda); text-transform: uppercase; letter-spacing: .02em; }
 .part-name p { font-size: 13px; color: var(--silk2); }
@@ -230,15 +231,15 @@ td small { font-size: 10px; color: var(--chip-2); margin-left: 4px; }
 .edit button { background: var(--chip); border: 1.5px solid var(--trilha); border-radius: 3px; padding: 8px 6px; font-size: 13px; }
 #toggle { grid-column: 1 / -1; }
 .edit button:hover:not(:disabled) { border-color: var(--silk); }
-.edit button:disabled { color: #8ba3c9; border-color: var(--trilha); background: none; }
+.edit button:disabled { color: #666d7b; border-color: var(--trilha); background: none; }
 
 /* Teclas do instrumento. */
 #tools { grid-area: keys; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; }
-#tools button { position: relative; height: 84px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; padding: 0 6px 8px; font-size: 12px; line-height: 1; white-space: nowrap; background: var(--mesa); border: 1.5px solid var(--trilha); border-radius: 4px; }
+#tools button { position: relative; height: 84px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; padding: 0 6px 8px; font-size: 12px; line-height: 1; white-space: nowrap; background: var(--chip); border: 1.5px solid var(--trilha); border-radius: 4px; }
 #tools svg { width: 46px; max-width: 100%; height: 28px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linejoin: round; stroke-linecap: round; }
 #tools kbd { position: absolute; top: 5px; left: 8px; font: 10px var(--mono); color: var(--silk2); }
 #tools button:hover { border-color: var(--silk); }
-#tools button.dark { background: var(--chip); border-color: var(--chip); }
+#tools button.dark { background: var(--verniz); border-color: var(--chip-linha); }
 #tools button[aria-pressed="true"] { background: var(--ouro); border-color: var(--ouro); color: var(--chip); }
 #tools button[aria-pressed="true"] kbd { color: var(--chip); }
 #tools.dim svg { opacity: .55; }
