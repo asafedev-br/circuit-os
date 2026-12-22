@@ -142,7 +142,7 @@ export class Board3D {
   vista(tipo, suave = true) {
     const D = VISTAS[tipo] || VISTAS.angulo; this._vistaAtual = VISTAS[tipo] ? tipo : 'angulo';
     this.el.classList.toggle('perto', tipo === 'displays'); // as letras dos segmentos só cabem de perto
-        const asp = this.el.clientWidth / Math.max(1, this.el.clientHeight) || 1.6;
+    const asp = this.el.clientWidth / Math.max(1, this.el.clientHeight) || 1.6;
     const F = asp < 1.5 ? { ...D, ...D.alto } : D, a = new THREE.Vector3(...F.alvo);
     const tg = Math.tan(this.cam.fov * Math.PI / 360);
     const dist = Math.min(48, Math.max(7, F.lw * 1.02 / (tg * asp), F.lh * 1.02 / tg));
@@ -401,7 +401,7 @@ export class Board3D {
     this.caixa(0.9, 0.9, 1.4, 0x111214, -4.4, Y + 0.45, -5.5);
     this.caixa(0.9, 0.55, 0.9, 0x2b2d31, -6.2, Y + 0.275, -5.5);
     this.cil(0.36, 0.36, 0.5, mat(0xd2232a, { roughness: 0.35 }), -6.2, Y + 0.8, -5.5);
-    this.ledPw = this.caixa(0.22, 0.1, 0.22, mat(0x7fd0ff, { emissive: 0x2a9dff, emissiveIntensity: 3 }), -5.3, Y + 0.05, -5.2, false);
+    this.caixa(0.22, 0.1, 0.22, mat(0x7fd0ff, { emissive: 0x2a9dff, emissiveIntensity: 3 }), -5.3, Y + 0.05, -5.2, false);
     const glow = this.glowSprite(0x4ab8ff, 1.1); glow.position.set(-5.3, Y + 0.14, -5.2); glow.material.opacity = 0.85; this.cena.add(glow);
   }
 
@@ -443,7 +443,7 @@ export class Board3D {
       this.rotulo('HEX' + d, cx, 1.0, cz - 1.05, 'nome hex');
     }
     this.rotulo('HEX3..HEX0', (HEX_X(0) + HEX_X(3)) / 2, 1.0, HEX_Z - 1.05, 'nome junto'); // em tela estreita os quatro não cabem
-    this.letras = 'abcdefg'.split('').map((l, i) => { const [sx, sz] = P[i]; return this.rotulo(l + i, HEX_X(0) + sx * 1.45 - inc * sz, 0.7, HEX_Z + sz * 1.35, 'letra'); });
+    'abcdefg'.split('').forEach((l, i) => { const [sx, sz] = P[i]; this.rotulo(l + i, HEX_X(0) + sx * 1.45 - inc * sz, 0.7, HEX_Z + sz * 1.35, 'letra'); });
   }
 
   leds() {
