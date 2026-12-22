@@ -1,0 +1,116 @@
+import { GROUND, type Component, type Kind } from "./types.ts";
+
+export type Point = [number, number];
+
+/** Um componente desenhado na grade: começa em `at` e segue 4 casas na direção `turn`. */
+export interface Part {
+  id: string;
+  kind: Kind;
+  at: Point;
+  /** 0 direita, 1 baixo, 2 esquerda, 3 cima. */
+  turn: number;
+  value: number;
+  rating?: number;
+}
+
+export interface Wire {
+  from: Point;
+  to: Point;
+}
+
+export interface Board {
+  parts: Part[];
+  wires: Wire[];
+  grounds: Point[];
+}
+
+export const LENGTH = 4;
+const DIRECTIONS: Point[] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+
+export function terminals(part: Part): [Point, Point] {
+  const [dx, dy] = DIRECTIONS[part.turn];
+  return [part.at, [part.at[0] + dx * LENGTH, part.at[1] + dy * LENGTH]];
+}
+
+/** Fio em L: primeiro na horizontal, depois na vertical. */
+export function route(from: Point, to: Point): Wire[] {
+  const corner: Point = [to[0], from[1]];
+  return [{ from, to: corner }, { from: corner, to }].filter((w) => w.from[0] !== w.to[0] || w.from[1] !== w.to[1]);
+}
+
+export function onWire([x, y]: Point, { from, to }: Wire): boolean {
+  const within = (v: number, a: number, b: number) => v >= Math.min(a, b) && v <= Math.max(a, b);
+  return (from[0] === to[0] && x === from[0] && within(y, from[1], to[1])) || (from[1] === to[1] && y === from[1] && within(x, from[0], to[0]));
+}
+
+export interface Netlist {
+  parts: Component[];
+  /** Nó elétrico de um ponto da grade, se houver algo ligado ali. */
+  nodeAt: (point: Point) => string | undefined;
+}
+
+/**
+ * Converte o desenho em nós. Terminais, terras e pontas de fio se ligam quando
+ * coincidem ou quando caem sobre um fio. Fios que só se cruzam não se ligam.
+ */
+export function netlist(board: Board): Netlist {
+  const points: Point[] = [
+    ...board.parts.flatMap(terminals),
+    ...board.wires.flatMap((w) => [w.from, w.to]),
+    ...board.grounds,
+  ];
+  const parent = new Map<string, string>();
+  const find = (k: string): string => {
+    const p = parent.get(k) ?? k;
+    if (p === k) return k;
+    const root = find(p);
+    parent.set(k, root);
+    return root;
+  };
+  const join = (a: Point, b: Point) => {
+    const [ra, rb] = [find(String(a)), find(String(b))];
+    if (ra !== rb) parent.set(ra, rb);
+  };
+  for (const wire of board.wires) {
+    join(wire.from, wire.to);
+    for (const point of points) if (onWire(point, wire)) join(point, wire.from);
+  }
+
+  const names = new Map<string, string>();
+  for (const ground of board.grounds) names.set(find(String(ground)), GROUND);
+  const known = new Set(points.map(String));
+  let next = 1;
+  const name = (point: Point) => {
+    const root = find(String(point));
+    let found = names.get(root);
+    if (found === undefined) names.set(root, (found = `n${next++}`));
+    return found;
+  };
+  const parts = board.parts.map((part) => {
+    const [a, b] = terminals(part);
+    return { id: part.id, kind: part.kind, a: name(a), b: name(b), value: part.value, rating: part.rating };
+  });
+  return { parts, nodeAt: (point) => (known.has(String(point)) ? name(point) : undefined) };
+}
+
+/** Próximo nome livre: R1, R2, C1. */
+export function nextId(board: Board, kind: Kind): string {
+  const prefix = kind === "LED" ? "LED" : kind;
+  let n = 1;
+  while (board.parts.some((p) => p.id === `${prefix}${n}`)) n++;
+  return `${prefix}${n}`;
+}
+
+/** Valida um projeto vindo de arquivo ou do armazenamento. */
+export function parseBoard(text: string): Board {
+  const data = JSON.parse(text) as Board;
+  const isPoint = (p: unknown) => Array.isArray(p) && p.length === 2 && p.every(Number.isInteger);
+  const kinds = ["R", "V", "I", "C", "L", "D", "LED"];
+  const valid =
+    Array.isArray(data?.parts) && Array.isArray(data.wires) && Array.isArray(data.grounds) &&
+    data.parts.every((p) => typeof p.id === "string" && /^[A-Z]+\d+$/.test(p.id) && kinds.includes(p.kind) && isPoint(p.at) && [0, 1, 2, 3].includes(p.turn) && typeof p.value === "number") &&
+    data.wires.every((w) => isPoint(w.from) && isPoint(w.to)) &&
+    data.grounds.every(isPoint);
+  if (!valid) throw new Error("o arquivo não é um projeto do CIRCUIT OS");
+  return data;
+}

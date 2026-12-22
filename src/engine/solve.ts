@@ -133,7 +133,9 @@ export function solve(parts: Component[], step?: Step): Solution {
       const g = ((step.first ? 1 : 2) * c.value) / step.dt;
       i = g * (v - past.v) - (step.first ? 0 : past.i);
     } else if (isDiode(c)) i = saturation(c.value) * Math.expm1(v / NVT);
-    readings[c.id] = { v, i, p: v * i };
+    // Corta o resíduo da condutância mínima, que apareceria como picoampères.
+    const clean = (x: number, floor = 1e-10) => (Math.abs(x) < floor ? 0 : x);
+    readings[c.id] = { v: clean(v, 1e-7), i: clean(i), p: clean(v * i) };
   }
   return { nodes, parts: readings };
 }
