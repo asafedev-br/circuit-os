@@ -1,4 +1,3 @@
-import { decoration } from "../ui/deco.ts";
 import { Board, emptyInputs, emptyOutputs, glyph, toError, type CompileError, type Outputs } from "./board.ts";
 import type { Board3D, View } from "./board3d.js";
 import { EXAMPLES } from "./examples.ts";
@@ -18,7 +17,6 @@ let failure: CompileError | null = null;
 let loaded = "";
 let shown = "";
 
-$("#deco").innerHTML = decoration();
 
 /* ---------- editor ---------- */
 
