@@ -7,6 +7,10 @@ import { suggestDuration, transient, type Sample } from "../engine/solve.ts";
 import type { Kind } from "../engine/types.ts";
 import { formatValue, parseValue } from "../engine/units.ts";
 import { drawProtoboard, tone } from "./protoview.ts";
+import { download } from "../download.ts";
+import { ABOUT, SEGMENTS, hints } from "./content.ts";
+import { exportSvg } from "./export.ts";
+import { History } from "./history.ts";
 import { INFO, SYMBOL, lever, symbol } from "./symbols.ts";
 
 const CELL = 20;
@@ -35,7 +39,10 @@ let turning: { id: string; x: number; y: number; value: number; before: string }
 /** Página do visor escolhida à mão; sem escolha, o gráfico aparece quando há o que mostrar. */
 let screen: "table" | "graph" | null = null;
 let report: Report = { findings: [], solution: null, alternating: false };
-const history: string[] = [];
+// Qualquer mudança no projeto encerra o link compartilhado, senão recarregar traria o antigo de volta.
+const history = new History(() => {
+  if (location.hash) window.history.replaceState(null, "", location.pathname + location.search);
+});
 let lastTap = { index: -1, at: 0 };
 let view: "schema" | "proto" = new URLSearchParams(location.search).get("vista") === "protoboard" ? "proto" : "schema";
 const protoEl = $<SVGSVGElement>("proto");
@@ -60,16 +67,13 @@ function load(): Board {
 
 /** Aplica uma mudança no projeto, guardando o estado anterior para desfazer. */
 function change(mutate: () => void) {
-  // O link compartilhado vale até a primeira alteração.
-  if (location.hash) window.history.replaceState(null, "", location.pathname);
-  history.push(JSON.stringify(board));
-  if (history.length > 100) history.shift();
+  history.record(JSON.stringify(board));
   mutate();
   update();
 }
 
 function undo() {
-  const previous = history.pop();
+  const previous = history.undo();
   if (!previous) return;
   board = JSON.parse(previous);
   selection = null;
@@ -116,7 +120,7 @@ function frame() {
   for (let pass = 0; pass < 3; pass++) fitText();
 }
 
-/** Legenda de cores e, sobre cada peça com erro, o motivo em poucas palavras. */
+/** Legenda de cores: a tensão mais alta do circuito. */
 function legend(max: number) {
   $("legend").hidden = max === 0;
   $("legend-max").textContent = formatValue(max, "V");
@@ -222,7 +226,7 @@ function drawBoard() {
   if (view !== "schema") return;
   const net = netlist(board);
   const solution = report.solution;
-  const max = solution ? Math.max(...Object.values(solution.nodes).map(Math.abs)) : 0;
+  const max = solution ? Math.max(0, ...Object.values(solution.nodes).map(Math.abs)) : 0;
   const color = (p: Point) => {
     const node = net.nodeAt(p) ?? "0";
     return node === "0" ? "var(--terra)" : solution ? voltageColor(solution.nodes[node] ?? 0, max) : "var(--zero)";
@@ -367,14 +371,6 @@ function item(kind: string, text: string) {
   return li;
 }
 
-const SEGMENTS: [string, string][] = [
-  ["Terra", '<path d="M12 1v7M4 8h16M7 12h10M10 16h4"/>'],
-  ["Fonte", '<path d="M2 9h7M15 9h7M9 2v14M15 5v8"/>'],
-  ["Senoide", '<path d="M2 9c3-9 7-9 10 0s7 9 10 0"/>'],
-  ["LED", '<path d="M5 4v10l9-5zM14 4v10M18 6l4-4M19 11l4-2"/>'],
-  ["Aviso", '<path d="M12 2 22 16H2zM12 7v4M12 13.5h.01"/>'],
-  ["Erro", '<path d="M8 2h8l5 5v4l-5 5H8l-5-5V7zM9 6l6 6M15 6l-6 6"/>'],
-];
 $("segments").innerHTML = SEGMENTS.map(([name, art]) => `<li title="${name}"><svg viewBox="0 0 24 18" aria-hidden="true">${art}</svg><span>${name}</span></li>`).join("");
 
 const selectedPart = () => (selection?.type === "part" ? (board.parts[selection.index] ?? null) : null);
@@ -415,19 +411,6 @@ const polar = (degrees: number, r: number) => {
   return `${(Math.sin(rad) * r).toFixed(1)} ${(-Math.cos(rad) * r).toFixed(1)}`;
 };
 $("knob-scale").setAttribute("d", Array.from({ length: 21 }, (_, i) => `M${polar(-135 + i * 13.5, 60)}L${polar(-135 + i * 13.5, i % 10 ? 66 : 73)}`).join(""));
-
-/** O que cada peça faz, em duas linhas. O resistor mostra o código de cores no lugar. */
-const ABOUT: Record<Kind, string> = {
-  R: "Limita a corrente. Quanto maior o valor, menos corrente passa.",
-  V: "Mantém a tensão entre os dois terminais e empurra a corrente pelo circuito.",
-  I: "Entrega sempre a mesma corrente, ajustando a tensão que for preciso.",
-  C: "Guarda carga. Depois de carregado, não deixa passar corrente contínua.",
-  L: "Resiste a mudanças de corrente, guardando energia no campo magnético.",
-  D: "Deixa a corrente passar em um só sentido e fica com uma pequena queda de tensão.",
-  LED: "Acende quando a corrente passa no sentido certo. Precisa de um resistor junto.",
-  S: "Fechada deixa passar, aberta interrompe. Dois toques nela também alternam.",
-  AC: "Tensão que sobe e desce em onda. O pico e a frequência definem a forma.",
-};
 
 function drawAbout(part: Part | null) {
   const code = part?.kind === "R" ? bands(part.value) : null;
@@ -527,8 +510,7 @@ function release() {
   const done = turning;
   turning = null;
   if (!done || done.before === JSON.stringify(board)) return;
-  if (location.hash) window.history.replaceState(null, "", location.pathname);
-  history.push(done.before);
+  history.record(done.before);
   update();
 }
 knobEl.addEventListener("pointerup", release);
@@ -540,8 +522,6 @@ knobEl.addEventListener("keydown", (event) => {
   event.preventDefault();
   if (turnDial(part.kind, part.value, steps) !== part.value) change(() => spin(part.id, part.value, steps));
 });
-
-let samples: Sample[] = [];
 
 function drawScope() {
   const stored = board.parts.filter((p) => p.kind === "C" || p.kind === "L" || p.kind === "AC");
@@ -563,6 +543,7 @@ function drawScope() {
       : (stored.find((p) => p.kind !== "AC") ?? board.parts.find((p) => p.kind !== "AC") ?? stored[0]);
   const current = chosen.kind === "L";
   const source = netlist(board).parts.find((p) => p.kind === "AC");
+  let samples: Sample[];
   try {
     samples = transient(netlist(board).parts, duration, 1000);
   } catch (error) {
@@ -611,24 +592,8 @@ function drawScope() {
   };
 }
 
-const HINTS: Record<string, string> = {
-  proto: "A placa é montada sozinha a partir do esquema. Clique numa peça para ver ou mudar o valor.",
-  select: "Arraste uma peça para mover. R gira, Delete apaga, Ctrl+Z desfaz.",
-  wire: "Clique no ponto inicial e depois no final. Esc cancela.",
-  ground: "Clique no ponto que será o terra (0 V).",
-  part: "Clique para posicionar. R gira antes de colocar.",
-};
-
 const coarse = matchMedia("(pointer: coarse)").matches;
-if (coarse) {
-  Object.assign(HINTS, {
-    proto: "A placa é montada sozinha a partir do esquema. Toque numa peça para ver ou mudar o valor.",
-    select: "Arraste para mover. Toque numa peça para girar ou apagar.",
-    wire: "Toque no ponto inicial e depois no final.",
-    ground: "Toque no ponto que será o terra (0 V).",
-    part: "Toque para posicionar.",
-  });
-}
+const HINTS = hints(coarse);
 
 function update() {
   report = analyze(netlist(board).parts);
@@ -639,7 +604,7 @@ function update() {
   drawProperties();
   drawScope();
   $("hint").textContent = view === "proto" ? HINTS.proto : (HINTS[tool] ?? HINTS.part);
-  $<HTMLButtonElement>("undo").disabled = history.length === 0;
+  $<HTMLButtonElement>("undo").disabled = !history.canUndo;
   if (!drag && !turning) store();
 }
 
@@ -841,7 +806,7 @@ function drop() {
   drag = null;
   if (!done) return;
   if (done.moved) {
-    history.push(done.before);
+    history.record(done.before);
     update();
   } else store();
 }
@@ -936,14 +901,6 @@ $<HTMLInputElement>("duration").onchange = (event) => {
   }
 };
 
-function download(name: string, type: string, content: string) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([content], { type }));
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-}
-
 $("undo").onclick = undo;
 $("clear").onclick = () => {
   selection = null;
@@ -977,28 +934,9 @@ $<HTMLInputElement>("file").onchange = async (event) => {
   input.value = "";
 };
 $("export").onclick = () => {
-  // O SVG exportado leva os estilos já calculados, para abrir fora da página.
   showCursor = false;
   drawBoard();
-  const shown = view === "proto" ? protoEl : boardEl;
-  shown.querySelector(".tip")?.remove();
-  const copy = shown.cloneNode(true) as SVGSVGElement;
-  copy.removeAttribute("style");
-  const source = [...shown.querySelectorAll("*")];
-  [...copy.querySelectorAll("*")].forEach((el, i) => {
-    const style = getComputedStyle(source[i]);
-    for (const prop of ["fill", "stroke", "stroke-width", "font", "opacity", "text-anchor", "stroke-dasharray", "stroke-linecap", "stroke-linejoin"]) {
-      (el as SVGElement).style.setProperty(prop, style.getPropertyValue(prop));
-    }
-  });
-  copy.querySelectorAll(".cursor, .ghost, .anchor, .zone, .tip, .hit, .courtyard").forEach((el) => el.remove());
-  // Leva o fundo da bancada junto: o traço claro sumiria num visualizador branco.
-  const area = shown.viewBox.baseVal;
-  const paper = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-  for (const [name, value] of Object.entries({ x: area.x, y: area.y, width: area.width, height: area.height, fill: getComputedStyle(document.documentElement).getPropertyValue("--mesa").trim() })) paper.setAttribute(name, String(value));
-  copy.prepend(paper);
-  copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-  download("circuito.svg", "image/svg+xml", copy.outerHTML);
+  exportSvg(view === "proto" ? protoEl : boardEl);
 };
 
 for (const button of document.querySelectorAll<HTMLElement>("[data-screen]")) {
