@@ -27,7 +27,12 @@
   <main>
     <nav id="tools" aria-label="Ferramentas"></nav>
     <section class="bench" aria-label="Bancada">
-      <svg id="board" viewBox="0 0 640 400" tabindex="0" role="application" aria-label="Esquema do circuito. Setas movem o cursor, Enter usa a ferramenta, Delete apaga."></svg>
+      <div class="sheet">
+        <div class="ruler top" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div>
+        <div class="ruler left" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span></div>
+        <svg id="board" viewBox="0 0 640 400" tabindex="0" role="application" aria-label="Esquema do circuito. Setas movem o cursor, Enter usa a ferramenta, Delete apaga."></svg>
+        <dl id="title-block"></dl>
+      </div>
       <div class="under">
         <p id="hint" aria-live="polite"></p>
         <div id="legend" hidden><span>0 V</span><i></i><span id="legend-max"></span></div>

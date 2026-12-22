@@ -231,6 +231,31 @@ function drawPanel() {
   table.innerHTML = `<thead><tr><th scope="col">Peça</th><th scope="col">Tensão</th><th scope="col">Corrente</th><th scope="col">Potência</th></tr></thead><tbody>${rows.join("")}</tbody>`;
 }
 
+/** Carimbo da prancha, como nos desenhos técnicos: o que é e o número que importa. */
+function titleBlock() {
+  const parts = netlist(board).parts;
+  const only = (kind: Kind) => {
+    const found = parts.filter((p) => p.kind === kind);
+    return found.length === 1 ? found[0].value : null;
+  };
+  const [r, c, l] = [only("R"), only("C"), only("L")];
+  const sine = parts.some((p) => p.kind === "AC");
+  const name = parts.length === 0 ? "Folha em branco" : sine ? "Corrente alternada" : r && c ? "Circuito RC" : r && l ? "Circuito RL" : parts.some((p) => p.kind === "LED") ? "Circuito com LED" : "Circuito resistivo";
+  const rows: [string, string][] = [["Figura", name], ["Peças", String(parts.length)]];
+  if (!sine && r && c) rows.push(["Constante τ", formatValue(r * c, "s")]);
+  else if (!sine && r && l) rows.push(["Constante τ", formatValue(l / r, "s")]);
+  const errors = report.findings.filter((f) => f.level === "erro").length;
+  rows.push(["Revisão", errors === 0 ? "aprovada" : errors === 1 ? "1 erro" : `${errors} erros`]);
+  $("title-block").replaceChildren(
+    ...rows.flatMap(([key, value]) => {
+      const [dt, dd] = [document.createElement("dt"), document.createElement("dd")];
+      dt.textContent = key;
+      dd.textContent = value;
+      return [dt, dd];
+    }),
+  );
+}
+
 function item(kind: string, text: string) {
   const li = document.createElement("li");
   li.className = kind;
@@ -337,6 +362,7 @@ function update() {
   report = analyze(netlist(board).parts);
   drawBoard();
   drawPanel();
+  titleBlock();
   drawProperties();
   drawScope();
   $("hint").textContent = HINTS[tool] ?? HINTS.part;
