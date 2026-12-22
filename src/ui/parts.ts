@@ -115,7 +115,7 @@ function slide(mid: number, cy: number, closed: boolean): string {
 }
 
 /** Módulo de fonte no meio da placa (a principal fica no borne da beirada). */
-function moduleSource(mid: number, cy: number, dir: number, kind: "V" | "I" | "AC"): string {
+function moduleSource(mid: number, cy: number, dir: number, kind: "V" | "I" | "AC" | "SQ"): string {
   const inner =
     kind === "I" ? line(`M${mid - dir * 5} ${cy}H${mid + dir * 5}M${mid + dir * 1} ${cy - 4}L${mid + dir * 5} ${cy}L${mid + dir * 1} ${cy + 4}`, "#fff", 1.8)
     : kind === "AC" ? line(`M${mid - 6} ${cy}c2-7 4-7 6 0s4 7 6 0`, "#fff", 1.8)
@@ -125,6 +125,15 @@ function moduleSource(mid: number, cy: number, dir: number, kind: "V" | "I" | "A
     dot(mid, cy, 9, "#2b313d", ' stroke="#c9d0da"') + inner +
     // Em alternada não há polo fixo: os dois bornes levam o til.
     line(kind === "AC" ? [-18, 18].map((dx) => `M${mid + dx - 4} ${cy + 1}c1.5-4 2.5-4 4-1s2.5 3 4-1`).join("") : `M${mid - dir * 18 - 3} ${cy}h6M${mid - dir * 18} ${cy - 3}v6M${mid + dir * 18 - 3} ${cy}h6`, "#c9d0da", 1.5);
+}
+
+/** Peças simples da placa: bulbo, vidro do fusível, disco do LDR, gota do NTC e o zener de vidro. */
+function extra(kind: "LA" | "FU" | "LDR" | "NTC" | "ZD", mid: number, cy: number, dir: number, lit: boolean): string {
+  if (kind === "LA") return (lit ? dot(mid, cy, 19, "#ffd86b", ' opacity=".35"') : "") + dot(mid, cy, 12, lit ? "#ffe9a8" : "#cfd8e6", ' stroke="#8a93a3"') + line(`M${mid - 6} ${cy + 4}l4-8 4 8 4-8`, lit ? "#c26a00" : "#5b6472", 1.6);
+  if (kind === "FU") return box(mid - 20, cy - 6, 40, 12, 4, "#dce7f2", ' opacity=".75"') + box(mid - 22, cy - 7, 8, 14, 2, "#c9d0da") + box(mid + 14, cy - 7, 8, 14, 2, "#c9d0da") + line(`M${mid - 14} ${cy}H${mid + 14}`, "#6b7280", 1.2);
+  if (kind === "LDR") return dot(mid, cy, 12, "#d7a15a", ' stroke="#8a5a22"') + line(`M${mid - 7} ${cy - 5}h12v4h-10v4h12v4h-12`, "#7a2f14", 1.6);
+  if (kind === "NTC") return dot(mid, cy, 10, "#2f6b4f", ' stroke="#8fd0ae"') + `<text x="${mid}" y="${cy + 3}" class="mark">t°</text>`;
+  return box(mid - 15, cy - 7, 30, 14, 5, "#d9622b") + box(mid + dir * 7 - 2, cy - 7, 4, 14, 0, "#15181f");
 }
 
 export function drawPart(part: Placed, xa: number, xb: number, cy: number, solution: Solution | null, selected: string | null, level?: string): string {
@@ -140,6 +149,8 @@ export function drawPart(part: Placed, xa: number, xb: number, cy: number, solut
     : part.kind === "C" ? capacitor(mid, cy, part.value)
     : part.kind === "L" ? inductor(mid, cy, half)
     : part.kind === "S" ? slide(mid, cy, !!part.value)
+    : part.kind === "LA" || part.kind === "FU" || part.kind === "LDR" || part.kind === "NTC" || part.kind === "ZD"
+      ? extra(part.kind, mid, cy, dir, part.kind === "LA" && Math.abs(solution?.parts[part.id]?.p ?? 0) > 0.05)
     : moduleSource(mid, cy, dir, part.kind);
 
   // Pegada em serigrafia: o contorno de cada peça e a marca de polaridade, sem tocar nas ilhas.

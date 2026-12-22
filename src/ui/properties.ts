@@ -3,6 +3,7 @@ import type { Part } from "../engine/board.ts";
 import { STEPS, dialShare, turnDial } from "../engine/dial.ts";
 import { BAND, bands } from "../engine/protoboard.ts";
 import { SPECS, limit, type Spec } from "../engine/specs.ts";
+import { resistance } from "../engine/types.ts";
 import { formatValue, parseValue } from "../engine/units.ts";
 import { ABOUT } from "./content.ts";
 import { $ } from "./dom.ts";
@@ -102,7 +103,7 @@ export function drawProperties() {
   const fields: [string, boolean, string][] = [
     ["value", !!part && kind !== "S", part ? plain(part.value) : ""],
     ["rating", kind === "R", String(part?.rating ?? 0.25).replace(".", ",")],
-    ["freq", kind === "AC", plain(part?.freq ?? 60)],
+    ["freq", kind === "AC" || kind === "SQ", plain(part?.freq ?? 60)],
   ];
   for (const [id, shown, value] of fields) {
     const input = $<HTMLInputElement>(id);
@@ -111,13 +112,14 @@ export function drawProperties() {
     input.dataset.part = part?.id ?? "";
     input.removeAttribute("aria-invalid");
   }
-  $("value-label").textContent = `${kind === "D" || kind === "LED" ? "Queda direta" : kind === "AC" ? "Pico" : "Valor"} (${info?.unit ?? ""})`;
+  $("value-label").textContent = `${kind === "D" || kind === "LED" ? "Queda direta" : kind === "AC" || kind === "SQ" ? "Pico" : kind === "ZD" ? "Tensão zener" : kind === "LDR" ? "Luz" : kind === "NTC" ? "Temperatura" : kind === "FU" ? "Corrente do fusível" : "Valor"} (${info?.unit ?? ""})`;
   $("value-help").classList.remove("wrong");
   $("value-help").textContent = part && kind !== "S" ? "Aceita 4k7, 10u, 0,5." : "";
   $("toggle").hidden = kind !== "S" || !state.selection;
   if (kind === "S") $("toggle").textContent = part!.value ? "Abrir chave" : "Fechar chave";
   $<HTMLButtonElement>("rotate").disabled = !selectedPart();
   $<HTMLButtonElement>("delete").disabled = !state.selection;
+  if (part && (part.kind === "LDR" || part.kind === "NTC")) $("value-help").textContent = `Resistência agora: ${formatValue(resistance(part)!, "Ω")}.`;
   drawSpecs(part);
   drawAbout(part);
 }

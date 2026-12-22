@@ -1,5 +1,19 @@
-/** S chave, AC fonte senoidal, R resistor, V fonte de tensão, I fonte de corrente, C capacitor, L indutor, D diodo, LED. */
-export type Kind = "R" | "V" | "I" | "C" | "L" | "D" | "LED" | "S" | "AC";
+/** ZD zener, LA lâmpada, FU fusível, LDR, NTC, SQ onda quadrada, S chave, AC fonte senoidal, R resistor, V fonte de tensão, I fonte de corrente, C capacitor, L indutor, D diodo, LED. */
+export type Kind = "R" | "V" | "I" | "C" | "L" | "D" | "LED" | "S" | "AC" | "ZD" | "LA" | "FU" | "LDR" | "NTC" | "SQ";
+
+export const KINDS: Kind[] = ["R", "V", "I", "C", "L", "D", "LED", "S", "AC", "ZD", "LA", "FU", "LDR", "NTC", "SQ"];
+/** Fontes que variam no tempo: as leituras passam a ser picos. */
+export const isPeriodic = (kind: Kind) => kind === "AC" || kind === "SQ";
+export const isVoltageSource = (kind: Kind) => kind === "V" || isPeriodic(kind);
+
+/** Resistência das peças que se comportam como resistor; nas outras, null. */
+export function resistance(c: { kind: Kind; value: number }): number | null {
+  if (c.kind === "R" || c.kind === "LA") return c.value;
+  if (c.kind === "FU") return 0.1;
+  if (c.kind === "LDR") return 1e4 * (c.value / 10) ** -0.7; // value em lux: 10 kΩ a 10 lux
+  if (c.kind === "NTC") return 1e4 * Math.exp(3950 * (1 / (c.value + 273.15) - 1 / 298.15)); // value em °C: 10 kΩ a 25 °C
+  return null;
+}
 
 export interface Component {
   id: string;

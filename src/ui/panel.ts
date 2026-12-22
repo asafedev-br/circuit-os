@@ -1,3 +1,4 @@
+import { isVoltageSource } from "../engine/types.ts";
 /** Avisos, correções de um clique, tabela de medições e o mostrador. */
 import { netlist } from "../engine/board.ts";
 import { repair } from "../engine/diagnose.ts";
@@ -88,7 +89,7 @@ export function drawReadout() {
   put("r-p", reading?.p, 1e-6, "W");
   const lit = [
     state.board.grounds.length > 0,
-    state.board.parts.some((p) => p.kind === "V" || p.kind === "AC" || p.kind === "I"),
+    state.board.parts.some((p) => isVoltageSource(p.kind) || p.kind === "I"),
     state.report.alternating,
     state.board.parts.some((p) => p.kind === "LED" && (state.report.solution?.parts[p.id]?.i ?? 0) > 1e-4),
     state.report.findings.some((f) => f.level === "aviso"),

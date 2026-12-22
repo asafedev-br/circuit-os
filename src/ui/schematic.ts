@@ -126,6 +126,7 @@ export function drawBoard() {
     const reading = solution?.parts[part.id];
     const classes = ["part", active ? "selected" : "", flagged.get(part.id) ?? ""].join(" ");
     const lit = part.kind === "LED" && reading && reading.i > 1e-4;
+    const warm = part.kind === "LA" && reading && Math.abs(reading.p) > 0.05;
     const mid: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     out.push(`<g class="${classes}" data-part="${i}">`);
     out.push(`<path class="hit wide" d="M${px(a)}L${px(b)}"/>`);
@@ -137,6 +138,7 @@ export function drawBoard() {
     if (flagged.get(part.id) === "erro") out.push(outline("halo"));
     if (lit) out.push(`<circle class="glow" cx="${cx}" cy="${cy}" r="24"/><circle class="glow" cx="${cx}" cy="${cy}" r="16"/>`);
     if (lit) out.push(`<path class="lamp" transform="translate(${a[0] * CELL} ${a[1] * CELL}) rotate(${part.turn * 90})" d="M30-11 50 0 30 11Z"/>`);
+    if (warm) out.push(`<circle class="glow" cx="${cx}" cy="${cy}" r="24"/><circle class="glow" cx="${cx}" cy="${cy}" r="16"/>`);
     out.push(partMarkup(part, `class="symbol"`));
     if (reading && Math.abs(reading.i) > 1e-7 && !state.report.alternating) {
       // Seta no terminal de entrada, apontando no sentido da corrente.
@@ -151,7 +153,9 @@ export function drawBoard() {
     const ty = mid[1] * CELL + (vertical ? -2 : part.kind === "LED" ? -33 : ringed ? -28 : -26);
     const value =
       part.kind === "S" ? (part.value ? "fechada" : "aberta")
-      : part.kind === "AC" ? `${formatValue(part.value, "V")} ${formatValue(part.freq ?? 60, "Hz")}`
+      : part.kind === "AC" || part.kind === "SQ" ? `${formatValue(part.value, "V")} ${formatValue(part.freq ?? 60, "Hz")}`
+      : part.kind === "NTC" ? `${part.value} °C`
+      : part.kind === "LDR" ? `${part.value} lux`
       // A queda do diodo é um parâmetro, não uma medição: fica só no painel da peça.
       : part.kind === "D" || part.kind === "LED" ? ""
       : formatValue(part.value, unit(part.kind));

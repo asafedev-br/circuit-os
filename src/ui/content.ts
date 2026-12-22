@@ -22,6 +22,12 @@ export const ABOUT: Record<Kind, string> = {
   LED: "Acende quando a corrente passa no sentido certo. Precisa de um resistor junto.",
   S: "Fechada deixa passar, aberta interrompe. Dois toques nela também alternam.",
   AC: "Tensão que sobe e desce em onda. O pico e a frequência definem a forma.",
+  SQ: "Liga e desliga sozinha entre 0 V e o pico, como um clock.",
+  ZD: "Conduz ao contrário quando chega na tensão dele e a mantém ali. Usado para estabilizar.",
+  LA: "Acende e aquece quando passa corrente. Aqui vale como uma resistência fixa.",
+  FU: "Queima e abre o circuito quando a corrente passa do valor dele. Protege o resto.",
+  LDR: "Resistência que cai quando há mais luz. Gire o botão para mudar a luz.",
+  NTC: "Resistência que cai quando esquenta. Gire o botão para mudar a temperatura.",
 };
 
 const MOUSE: Record<string, string> = {

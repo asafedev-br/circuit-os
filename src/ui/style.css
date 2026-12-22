@@ -247,7 +247,7 @@ td small { font-size: 10px; color: var(--chip-2); margin-left: 4px; }
 .edit button:disabled { color: #666d7b; border-color: var(--trilha); background: none; }
 
 /* Teclas do instrumento. */
-#tools { grid-area: keys; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; }
+#tools { grid-area: keys; display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 6px; }
 #tools button { position: relative; height: 84px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; padding: 0 6px 8px; font-size: 12px; line-height: 1; white-space: nowrap; background: var(--chip); border: 1.5px solid var(--trilha); border-radius: 4px; }
 #tools svg { width: 46px; max-width: 100%; height: 28px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linejoin: round; stroke-linecap: round; }
 #tools kbd { position: absolute; top: 5px; left: 8px; font: 10px var(--mono); color: var(--silk2); }
@@ -264,7 +264,7 @@ td small { font-size: 10px; color: var(--chip-2); margin-left: 4px; }
   #segments li span { display: none; }
   .ports button { min-width: 44px; }
   .ports button > span { font-size: 0; }
-  #tools { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  #tools { grid-template-columns: repeat(9, minmax(0, 1fr)); }
   #tools button { height: 68px; }
 }
 /* Notebook baixo: o painel da peça aperta para os botões não saírem da tela. */

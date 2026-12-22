@@ -1,6 +1,6 @@
 import { solve, transient } from "./solve.ts";
 import { limit } from "./specs.ts";
-import { GROUND, type Component, type Reading, type Solution } from "./types.ts";
+import { GROUND, isPeriodic, isVoltageSource, resistance, type Component, type Reading, type Solution } from "./types.ts";
 import { formatValue } from "./units.ts";
 
 export interface Finding {
@@ -56,19 +56,22 @@ export function inspect(parts: Component[]): Finding[] {
   if (parts.length === 0) return found;
 
   for (const c of parts) {
-    if ((c.kind === "R" || c.kind === "C" || c.kind === "L") && !(c.value > 0)) {
+    if (c.kind !== "S" && c.kind !== "V" && c.kind !== "I" && c.kind !== "D" && c.kind !== "LED" && c.kind !== "NTC" && !isPeriodic(c.kind) && !(c.value > 0)) {
       add("erro", "valor", [c.id], `${c.id} está com valor zero ou negativo.`, "Informe um valor maior que zero.");
+    }
+    if (c.kind === "NTC" && !(c.value > -273)) {
+      add("erro", "valor", [c.id], `${c.id} está abaixo do zero absoluto.`, "Informe uma temperatura acima de -273 °C.");
     }
     if ((c.kind === "D" || c.kind === "LED") && !(c.value > 0 && c.value < 5)) {
       add("erro", "valor", [c.id], `${c.id} precisa de queda direta entre 0 e 5 V.`, "LED vermelho usa cerca de 2 V.");
     }
-    if (c.kind === "AC" && !((c.freq ?? 60) > 0)) {
+    if (isPeriodic(c.kind) && !((c.freq ?? 60) > 0)) {
       add("erro", "valor", [c.id], `${c.id} precisa de uma frequência maior que zero.`, "A rede elétrica usa 60 Hz.");
     }
-    if (c.kind !== "V" && c.kind !== "AC" && c.kind !== "S" && c.a === c.b) {
+    if (!isVoltageSource(c.kind) && c.kind !== "S" && c.a === c.b) {
       add("aviso", "peca-em-curto", [c.id], `${c.id} está com os dois terminais no mesmo ponto e não faz nada.`, "Apague o fio que passa por cima da peça.");
     }
-    if ((c.kind === "V" || c.kind === "AC") && c.a === c.b) {
+    if (isVoltageSource(c.kind) && c.a === c.b) {
       add("erro", "curto", [c.id], `${c.id} está em curto: os dois terminais estão ligados juntos.`, "Coloque uma carga entre os terminais.");
     }
   }
@@ -80,7 +83,7 @@ export function inspect(parts: Component[]): Finding[] {
   // Laço formado só por fontes de tensão e indutores não tem corrente definida.
   const loops = makeSets();
   for (const c of parts) {
-    const conducts = c.kind === "V" || c.kind === "AC" || c.kind === "L" || (c.kind === "S" && c.value === 1);
+    const conducts = isVoltageSource(c.kind) || c.kind === "L" || (c.kind === "S" && c.value === 1);
     if (conducts && c.a !== c.b && !loops.join(c.a, c.b)) {
       add("erro", "laco", [c.id], `${c.id} fecha um laço só com fontes, indutores e chaves, sem nada que limite a corrente.`, "Ponha um resistor em série dentro do laço.");
     }
@@ -105,7 +108,7 @@ export function inspect(parts: Component[]): Finding[] {
 }
 
 /** Limites de catálogo: corrente, tensão e tensão reversa. */
-function checkLimits(c: Component, { v, i, vmin, iavg }: Reading, alternating: boolean, found: Finding[]): void {
+function checkLimits(c: Component, { v, i, p, vmin, iavg }: Reading, alternating: boolean, found: Finding[]): void {
   const add = (level: Finding["level"], code: string, message: string, fix: string) => found.push({ level, code, ids: [c.id], message, fix });
   const amps = Math.abs(i);
   const volts = Math.abs(v);
@@ -122,7 +125,15 @@ function checkLimits(c: Component, { v, i, vmin, iavg }: Reading, alternating: b
   if (c.kind === "C" && volts > limit(c, "vmax")) {
     add("erro", "tensao", `${c.id} fica com ${formatValue(volts, "V")} e é para até ${formatValue(limit(c, "vmax"), "V")}: pode estourar.`, "Use um capacitor de tensão maior, com folga.");
   }
-  if ((c.kind === "L" || c.kind === "S" || c.kind === "V" || c.kind === "AC") && amps > limit(c, "imax")) {
+    // Em alternada `p` é a potência média; o produto dos picos exageraria.
+  const watts = Math.abs(alternating ? p : v * i);
+  if ((c.kind === "ZD" || c.kind === "LA" || c.kind === "LDR" || c.kind === "NTC") && watts > limit(c, "pmax")) {
+    add("erro", "potencia-peca", `${c.id} dissipa ${formatValue(watts, "W")} e aguenta ${formatValue(limit(c, "pmax"), "W")}: vai queimar.`, "Aumente a resistência em série ou baixe a tensão.");
+  }
+  if (c.kind === "FU" && (alternating ? amps : Math.abs(i)) > c.value) {
+    add("erro", "fusivel", `${c.id} queima: passam ${formatValue(amps, "A")} e ele é de ${formatValue(c.value, "A")}.`, "Tire a causa do excesso antes de trocar o fusível.");
+  }
+  if ((c.kind === "L" || c.kind === "S" || isVoltageSource(c.kind)) && amps > limit(c, "imax")) {
     add("aviso", "corrente", `${c.id} passa ${formatValue(amps, "A")}, acima de ${formatValue(limit(c, "imax"), "A")}.`, "Aumente a resistência do circuito ou use uma peça para mais corrente.");
   }
   if (c.kind === "I" && volts > limit(c, "vmax")) {
@@ -133,7 +144,7 @@ function checkLimits(c: Component, { v, i, vmin, iavg }: Reading, alternating: b
 /** Problemas elétricos, que dependem das tensões e correntes calculadas. */
 export function review(parts: Component[], solution: Solution, alternating = false): Finding[] {
   const found: Finding[] = [];
-  const supply = Math.max(0, ...parts.filter((c) => c.kind === "V" || c.kind === "AC").map((c) => Math.abs(c.value)));
+  const supply = Math.max(0, ...parts.filter((c) => isVoltageSource(c.kind)).map((c) => Math.abs(c.value)));
   for (const c of parts) {
     const { v, i, p } = solution.parts[c.id];
     if (c.kind === "R") {
@@ -190,7 +201,7 @@ export function repair(parts: Component[], solution: Solution, finding: Finding)
     // Serve o resistor que está em série: o que leva a mesma corrente do LED.
     const current = Math.abs(solution.parts[target.id].i);
     const series = parts.find((c) => c.kind === "R" && Math.abs(Math.abs(solution.parts[c.id].i) - current) < current * 1e-3);
-    const supply = Math.max(0, ...parts.filter((c) => c.kind === "V" || c.kind === "AC").map((c) => Math.abs(c.value)));
+    const supply = Math.max(0, ...parts.filter((c) => isVoltageSource(c.kind)).map((c) => Math.abs(c.value)));
     if (!series) return null;
     const value = nextE12(Math.max(1, (supply - target.value) / (limit(target, "imax") / 2)));
     return value > series.value ? { id: series.id, patch: { value }, label: `Consertar: ${series.id} passa a ${formatValue(value, "Ω")}` } : null;
@@ -214,7 +225,7 @@ export interface Report {
 
 /** Com fonte senoidal não existe regime contínuo: mede picos e potência média no último de 6 períodos. */
 export function measureAlternating(parts: Component[]): Solution {
-  const slowest = Math.min(...parts.filter((c) => c.kind === "AC").map((c) => c.freq ?? 60));
+  const slowest = Math.min(...parts.filter((c) => isPeriodic(c.kind)).map((c) => c.freq ?? 60));
   const samples = transient(parts, 6 / slowest, 1200).slice(-200);
   const peak = (values: number[]) => values.reduce((best, x) => (Math.abs(x) > Math.abs(best) ? x : best), 0);
   const result: Solution = { nodes: {}, parts: {} };
@@ -235,7 +246,7 @@ export function measureAlternating(parts: Component[]): Solution {
 /** Inspeciona a montagem, resolve quando possível e confere os limites. */
 export function analyze(parts: Component[]): Report {
   const findings = inspect(parts);
-  const alternating = parts.some((c) => c.kind === "AC");
+  const alternating = parts.some((c) => isPeriodic(c.kind));
   if (parts.length === 0 || findings.some((f) => f.level === "erro")) return { findings, solution: null, alternating };
   try {
     const solution = alternating ? measureAlternating(parts) : solve(parts);

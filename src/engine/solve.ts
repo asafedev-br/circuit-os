@@ -1,5 +1,5 @@
 import { solveLinear } from "./linear.ts";
-import { GROUND, type Component, type Reading, type Solution } from "./types.ts";
+import { GROUND, isPeriodic, isVoltageSource, resistance, type Component, type Reading, type Solution } from "./types.ts";
 
 const VT = 0.025852; // tensão térmica a 27 °C
 const IDEALITY = 2;
@@ -21,7 +21,26 @@ export interface Step {
   first: boolean;
 }
 
-const isDiode = (c: Component) => c.kind === "D" || c.kind === "LED";
+const isDiode = (c: Component) => c.kind === "D" || c.kind === "LED" || c.kind === "ZD";
+const ZENER = 0.005; // o zener conduz 5 mA ao contrário na tensão nominal
+const forwardIs = (c: Component) => saturation(c.kind === "ZD" ? 0.7 : c.value);
+
+/** Corrente e inclinação da junção na tensão `v`. O zener soma a ruptura reversa. */
+function junctionCurrent(c: Component, v: number): [number, number] {
+  const is = forwardIs(c);
+  if (c.kind !== "ZD") return [is * Math.expm1(v / NVT), (is * Math.exp(v / NVT)) / NVT];
+  // Muito além da ruptura a curva segue em reta: sem isso o zener direto na fonte estouraria a conta.
+  const x = (-v - c.value) / NVT;
+  const knee = Math.exp(Math.min(x, 20)) * ZENER;
+  const breakdown = x > 20 ? knee * (1 + x - 20) : knee;
+  return [is * Math.expm1(v / NVT) - breakdown, (is * Math.exp(v / NVT) + knee) / NVT];
+}
+
+/** Limita o passo de Newton dos dois lados: condução direta e, no zener, a ruptura. */
+function nextJunction(c: Component, raw: number, previous: number): number {
+  if (c.kind === "ZD" && raw < -c.value / 2) return -c.value - limit(-raw - c.value, -previous - c.value, ZENER);
+  return limit(raw, previous, forwardIs(c));
+}
 
 /** Limita o salto de tensão na junção para o método de Newton não divergir. */
 function limit(next: number, previous: number, is: number): number {
@@ -40,7 +59,7 @@ export function solve(parts: Component[], step?: Step): Solution {
   const names = [...new Set(parts.flatMap((c) => [c.a, c.b]))].filter((n) => n !== GROUND);
   const index = new Map(names.map((n, k) => [n, k]));
   // Fontes de tensão e indutores têm a própria corrente como incógnita.
-  const branches = parts.filter((c) => c.kind === "V" || c.kind === "AC" || c.kind === "L");
+  const branches = parts.filter((c) => isVoltageSource(c.kind) || c.kind === "L");
   const size = names.length + branches.length;
   const junction = new Map(parts.filter(isDiode).map((c) => [c.id, 0]));
 
@@ -70,7 +89,8 @@ export function solve(parts: Component[], step?: Step): Solution {
     };
 
     for (const c of parts) {
-      if (c.kind === "R") conductance(c, 1 / c.value);
+      const ohms = resistance(c);
+      if (ohms !== null) conductance(c, 1 / ohms);
       else if (c.kind === "I") current(c, c.value);
       else if (c.kind === "S") conductance(c, c.value ? 1e3 : 0); // fechada vale 1 miliohm
       else if (c.kind === "C" && step) {
@@ -79,10 +99,10 @@ export function solve(parts: Component[], step?: Step): Solution {
         conductance(c, g);
         current(c, -(g * past.v + (step.first ? 0 : past.i)));
       } else if (isDiode(c)) {
-        const is = saturation(c.value);
         const vd = junction.get(c.id)!;
-        const g = (is / NVT) * Math.exp(vd / NVT) + GMIN;
-        const id = is * Math.expm1(vd / NVT) + GMIN * vd;
+        const [amps, slope] = junctionCurrent(c, vd);
+        const g = slope + GMIN;
+        const id = amps + GMIN * vd;
         conductance(c, g);
         current(c, id - g * vd);
       }
@@ -103,6 +123,8 @@ export function solve(parts: Component[], step?: Step): Solution {
       if (c.kind === "V") z[row] = c.value;
       // Em regime contínuo a senoide vale a sua média: zero.
       else if (c.kind === "AC") z[row] = step ? c.value * Math.sin(2 * Math.PI * (c.freq ?? 60) * step.t) : 0;
+      // A onda quadrada vai de 0 ao pico, metade do período em cada nível.
+      else if (c.kind === "SQ") z[row] = step && (step.t * (c.freq ?? 60)) % 1 < 0.5 ? c.value : 0;
       else if (step) {
         const past = step.memory[c.id];
         const r = ((step.first ? 1 : 2) * c.value) / step.dt;
@@ -116,7 +138,7 @@ export function solve(parts: Component[], step?: Step): Solution {
     for (const c of parts.filter(isDiode)) {
       const raw = (x[index.get(c.a) ?? -1] ?? 0) - (x[index.get(c.b) ?? -1] ?? 0);
       const previous = junction.get(c.id)!;
-      const next = limit(raw, previous, saturation(c.value));
+      const next = nextJunction(c, raw, previous);
       if (Math.abs(next - previous) > 1e-9) converged = false;
       junction.set(c.id, next);
     }
@@ -130,15 +152,16 @@ export function solve(parts: Component[], step?: Step): Solution {
   for (const c of parts) {
     const v = nodes[c.a] - nodes[c.b];
     let i = 0;
-    if (c.kind === "R") i = v / c.value;
+    const ohms = resistance(c);
+    if (ohms !== null) i = v / ohms;
     else if (c.kind === "I") i = c.value;
     else if (c.kind === "S") i = c.value ? v * 1e3 : 0;
-    else if (c.kind === "V" || c.kind === "AC" || c.kind === "L") i = x[names.length + branches.indexOf(c)];
+    else if (isVoltageSource(c.kind) || c.kind === "L") i = x[names.length + branches.indexOf(c)];
     else if (c.kind === "C" && step) {
       const past = step.memory[c.id];
       const g = ((step.first ? 1 : 2) * c.value) / step.dt;
       i = g * (v - past.v) - (step.first ? 0 : past.i);
-    } else if (isDiode(c)) i = saturation(c.value) * Math.expm1(v / NVT);
+    } else if (isDiode(c)) i = junctionCurrent(c, v)[0];
     // Corta o resíduo da condutância mínima, que apareceria como picoampères.
     const clean = (x: number, floor = 1e-10) => (Math.abs(x) < floor ? 0 : x);
     readings[c.id] = { v: clean(v, 1e-7), i: clean(i), p: clean(v * i) };
@@ -175,7 +198,7 @@ export function transient(parts: Component[], duration: number, steps = 500): Sa
 
 /** Menor constante de tempo, estimada com o menor resistor. Sem C nem L, não há limite. */
 function fastestConstant(parts: Component[]): number {
-  const resistors = parts.filter((c) => c.kind === "R").map((c) => c.value);
+  const resistors = parts.map(resistance).filter((r): r is number => r !== null);
   const low = Math.min(...resistors), high = resistors.reduce((sum, r) => sum + r, 0);
   const taus = parts
     .filter((c) => c.kind === "C" || c.kind === "L")
@@ -188,9 +211,9 @@ function fastestConstant(parts: Component[]): number {
  * sem ela, cinco vezes a maior constante de tempo (estimada com a soma das resistências).
  */
 export function suggestDuration(parts: Component[]): number {
-  const frequencies = parts.filter((c) => c.kind === "AC").map((c) => c.freq ?? 60);
+  const frequencies = parts.filter((c) => isPeriodic(c.kind)).map((c) => c.freq ?? 60);
   if (frequencies.length) return 5 / Math.min(...frequencies);
-  const ohms = parts.filter((c) => c.kind === "R").reduce((sum, c) => sum + c.value, 0) || 1;
+  const ohms = parts.reduce((sum, c) => sum + (resistance(c) ?? 0), 0) || 1;
   const taus = parts.filter((c) => c.kind === "C" || c.kind === "L").map((c) => (c.kind === "C" ? ohms * c.value : c.value / ohms));
   return taus.length ? Number((5 * Math.max(...taus)).toPrecision(2)) : 0.005;
 }

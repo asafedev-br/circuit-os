@@ -1,4 +1,4 @@
-import { GROUND, type Component, type Kind } from "./types.ts";
+import { GROUND, KINDS, type Component, type Kind } from "./types.ts";
 
 export type Point = [number, number];
 
@@ -117,7 +117,7 @@ export function fit(at: Point, turn: number): Point {
 export function parseBoard(text: string): Board {
   const data = JSON.parse(text) as Board;
   const isPoint = (p: unknown) => Array.isArray(p) && p.length === 2 && p.every(Number.isInteger);
-  const kinds = ["R", "V", "I", "C", "L", "D", "LED", "S", "AC"];
+  const kinds: string[] = KINDS;
   // O arquivo pode vir de qualquer um: só entram números de verdade, que depois vão para a página.
   const positive = (x: unknown) => x === undefined || (Number.isFinite(x) && (x as number) > 0);
   const valid =

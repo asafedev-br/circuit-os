@@ -76,7 +76,7 @@ function act() {
   } else if (state.tool !== "select") {
     const kind = state.tool;
     const at = fit(state.cursor, state.turn);
-    change(() => state.board.parts.push({ id: nextId(state.board, kind), kind, at, turn: state.turn, value: INFO[kind].value, ...(kind === "AC" ? { freq: 60 } : {}) }));
+    change(() => state.board.parts.push({ id: nextId(state.board, kind), kind, at, turn: state.turn, value: INFO[kind].value, ...(kind === "AC" || kind === "SQ" ? { freq: 60 } : {}) }));
   } else {
     const index = state.board.parts.findIndex((p) => terminals(p).some((t) => same(t, state.cursor)));
     select(index >= 0 ? { type: "part", index } : null);
@@ -106,7 +106,7 @@ function initTools() {
     ["ground", "Terra", "g", '<path d="M40 2v16M24 18h32M30 27h20M36 36h8"/>'],
     ...(Object.keys(INFO) as Kind[]).map((k): [Tool, string, string, string] => [k, INFO[k].name, INFO[k].key, `<g transform="translate(0 20)">${SYMBOL[k]}</g>`]),
   ];
-  const SHORT: Partial<Record<Tool, string>> = { V: "Fonte V", I: "Fonte I", AC: "Senoide" };
+  const SHORT: Partial<Record<Tool, string>> = { V: "Fonte V", I: "Fonte I", AC: "Senoide", SQ: "Pulso", ZD: "Zener", LDR: "LDR", NTC: "NTC" };
   for (const [id, name, key, art] of tools) {
     const button = document.createElement("button");
     button.type = "button";

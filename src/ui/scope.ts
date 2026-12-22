@@ -1,4 +1,5 @@
 /** Visor: gráfico no tempo, com as trocas entre tabela e gráfico. */
+import { isPeriodic } from "../engine/types.ts";
 import { netlist } from "../engine/board.ts";
 import { suggestDuration, transient, type Sample } from "../engine/solve.ts";
 import { formatValue, parseValue } from "../engine/units.ts";
@@ -6,7 +7,7 @@ import { $ } from "./dom.ts";
 import { state } from "./state.ts";
 
 export function drawScope() {
-  const stored = state.board.parts.filter((p) => p.kind === "C" || p.kind === "L" || p.kind === "AC");
+  const stored = state.board.parts.filter((p) => p.kind === "C" || p.kind === "L" || isPeriodic(p.kind));
   const available = stored.length > 0 && !!state.report.solution;
   const graphing = available && state.screen !== "table";
   $("scope").hidden = !graphing;
@@ -22,9 +23,9 @@ export function drawScope() {
   const chosen =
     state.selection?.type === "part"
       ? state.board.parts[state.selection.index]
-      : (stored.find((p) => p.kind !== "AC") ?? state.board.parts.find((p) => p.kind !== "AC") ?? stored[0]);
+      : (stored.find((p) => !isPeriodic(p.kind)) ?? state.board.parts.find((p) => !isPeriodic(p.kind)) ?? stored[0]);
   const current = chosen.kind === "L";
-  const source = netlist(state.board).parts.find((p) => p.kind === "AC");
+  const source = netlist(state.board).parts.find((p) => isPeriodic(p.kind));
   let samples: Sample[];
   try {
     samples = transient(netlist(state.board).parts, state.duration, 1000);

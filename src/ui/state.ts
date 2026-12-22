@@ -1,4 +1,5 @@
 /** Estado do editor, o único lugar que os módulos da interface compartilham, e as mudanças nele. */
+import { isVoltageSource } from "../engine/types.ts";
 import { parseBoard, type Board, type Point } from "../engine/board.ts";
 import type { Report } from "../engine/diagnose.ts";
 import { EXAMPLES } from "../engine/examples.ts";
@@ -108,7 +109,7 @@ export function select(next: Selection) {
 export const selectedPart = () => (state.selection?.type === "part" ? (state.board.parts[state.selection.index] ?? null) : null);
 
 /** A peça em foco no visor e no botão: a selecionada ou, sem seleção, a fonte do circuito. */
-export const focusPart = () => (state.selection ? selectedPart() : (state.board.parts.find((p) => p.kind === "V" || p.kind === "AC" || p.kind === "I") ?? state.board.parts[0] ?? null));
+export const focusPart = () => (state.selection ? selectedPart() : (state.board.parts.find((p) => isVoltageSource(p.kind) || p.kind === "I") ?? state.board.parts[0] ?? null));
 
 /** Pior nível de problema de cada peça. */
 export function levels() {

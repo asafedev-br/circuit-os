@@ -10,7 +10,7 @@ Monte um circuito no navegador, veja tensões e correntes e receba um diagnósti
 
 - Vista **Placa**: o mesmo circuito montado como uma placa de circuito impresso, com as peças, as trilhas e a serigrafia.
 - Botão giratório para mudar o valor da peça, e faixas de cor do resistor com os nomes.
-- Editor em grade: resistor, fonte de tensão e de corrente, capacitor, indutor, diodo, LED, chave, fonte senoidal, fio e terra.
+- Editor em grade: resistor, fonte de tensão e de corrente, capacitor, indutor, diodo, zener, LED, lâmpada, fusível, LDR, termistor NTC, chave, fonte senoidal, onda quadrada, fio e terra.
 - Regime permanente em corrente contínua e resposta no tempo de circuitos RC, RL e RLC.
 - A cor do fio mostra a tensão em três degraus, e setas mostram o sentido da corrente.
 - Nos erros com saída segura, o botão **Consertar** aplica o valor sugerido.

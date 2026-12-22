@@ -138,7 +138,7 @@ export function drawProtoboard(plan: Layout, solution: Solution | null, selected
 
   if (plan.supply) {
     const s = plan.supply;
-    const reading = formatValue(s.value, "V") + (s.kind === "AC" ? " AC" : "");
+    const reading = formatValue(s.value, "V") + (s.kind === "AC" ? " AC" : s.kind === "SQ" ? " pulso" : "");
     out.push(`<g class="pick${s.id === selected ? " on" : ""}" data-id="${s.id}" tabindex="0" role="button" aria-label="Fonte ${s.id}, ${reading}">${terminalBlock(mid, reading, s.id, s.kind === "AC")}</g>`);
   }
 

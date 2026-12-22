@@ -11,7 +11,7 @@ describe("características das peças", () => {
   it("usa o típico até a pessoa trocar", () => {
     expect(limit({ kind: "LED" }, "imax")).toBe(0.02);
     expect(limit({ kind: "LED", limits: { imax: 0.03 } }, "imax")).toBe(0.03);
-    expect(Object.values(SPECS).every((list) => list.length > 0)).toBe(true);
+    expect(Object.entries(SPECS).every(([kind, list]) => list.length > 0 || kind === "FU")).toBe(true);
   });
 
   it("avisa capacitor acima da tensão e respeita o limite novo", () => {

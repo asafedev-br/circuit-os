@@ -2,7 +2,7 @@
 import type { Component, Kind } from "./types.ts";
 
 export interface Spec {
-  key: "tol" | "imax" | "vmax" | "vr";
+  key: "tol" | "imax" | "vmax" | "vr" | "pmax";
   label: string;
   unit: string;
   /** Valor típico de uma peça comum de bancada. */
@@ -12,6 +12,8 @@ export interface Spec {
 const imax = (value: number, label = "Corrente máxima"): Spec => ({ key: "imax", label, unit: "A", value });
 const vmax = (value: number, label = "Tensão máxima"): Spec => ({ key: "vmax", label, unit: "V", value });
 const vr = (value: number): Spec => ({ key: "vr", label: "Tensão reversa máxima", unit: "V", value });
+
+const pmax = (value: number): Spec => ({ key: "pmax", label: "Potência máxima", unit: "W", value });
 
 /** A potência máxima do resistor tem campo próprio (`rating`). */
 export const SPECS: Record<Kind, Spec[]> = {
@@ -24,6 +26,12 @@ export const SPECS: Record<Kind, Spec[]> = {
   V: [imax(1, "Corrente que a fonte entrega")],
   AC: [imax(1, "Corrente que a fonte entrega")],
   I: [vmax(30, "Tensão que a fonte alcança")],
+  ZD: [pmax(0.5)],
+  LA: [pmax(3)],
+  FU: [], // o próprio valor é a corrente dele
+  LDR: [pmax(0.1)],
+  NTC: [pmax(0.25)],
+  SQ: [imax(1, "Corrente que a fonte entrega")],
 };
 
 export function limit(part: Pick<Component, "kind" | "limits">, key: Spec["key"]): number {

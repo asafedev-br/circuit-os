@@ -1,3 +1,4 @@
+import { isVoltageSource } from "./types.ts";
 import { GROUND, type Component, type Kind } from "./types.ts";
 
 /** Furo da protoboard: fileiras "a" a "e" (ligadas por coluna) ou uma das trilhas de alimentação. */
@@ -39,7 +40,7 @@ export interface Layout {
 }
 
 /** Quantas colunas cada peça cobre. */
-const SPAN: Record<Kind, number> = { R: 4, V: 3, I: 3, C: 2, L: 4, D: 4, LED: 2, S: 3, AC: 3 };
+const SPAN: Record<Kind, number> = { R: 4, V: 3, I: 3, C: 2, L: 4, D: 4, LED: 2, S: 3, AC: 3, ZD: 4, LA: 3, FU: 4, LDR: 3, NTC: 2, SQ: 3 };
 
 /**
  * Distribui o circuito na protoboard. Cada peça ocupa um trecho próprio de colunas; duas vizinhas
@@ -47,7 +48,7 @@ const SPAN: Record<Kind, number> = { R: 4, V: 3, I: 3, C: 2, L: 4, D: 4, LED: 2,
  * de alimentação descem ou sobem até a trilha.
  */
 export function layout(components: Component[]): Layout {
-  const source = components.find((c) => (c.kind === "V" || c.kind === "AC") && c.a !== c.b && (c.a === GROUND || c.b === GROUND));
+  const source = components.find((c) => isVoltageSource(c.kind) && c.a !== c.b && (c.a === GROUND || c.b === GROUND));
   const hot = source && (source.a === GROUND ? source.b : source.a);
   const hasGround = components.some((c) => c.a === GROUND || c.b === GROUND);
   const rails = { plus: hot, minus: hasGround ? GROUND : undefined };
