@@ -104,3 +104,9 @@ describe("duração sugerida", () => {
     expect(suggestDuration(netlist(EXAMPLES.led.board).parts)).toBe(0.005);
   });
 });
+
+describe("arquivo com itens nulos", () => {
+  it("recusa com a mensagem do projeto, sem estourar", () => {
+    for (const text of ['{"parts":[null],"wires":[],"grounds":[]}', '{"parts":[],"wires":[null],"grounds":[]}']) expect(() => parseBoard(text)).toThrow("não é um projeto");
+  });
+});

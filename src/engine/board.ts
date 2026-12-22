@@ -102,7 +102,6 @@ export function nextId(board: Board, kind: Kind): string {
   return `${prefix}${n}`;
 }
 
-/** Valida um projeto vindo de arquivo ou do armazenamento. */
 /** Limites da bancada, em casas. Maior que a tela inicial, para sobrar espaço em volta. */
 export const AREA = { min: [-40, -24] as Point, max: [72, 44] as Point };
 
@@ -113,6 +112,7 @@ export function fit(at: Point, turn: number): Point {
   return [clamp(at[0], dx * LENGTH, 0), clamp(at[1], dy * LENGTH, 1)];
 }
 
+/** Valida um projeto vindo de arquivo ou do armazenamento. */
 export function parseBoard(text: string): Board {
   const data = JSON.parse(text) as Board;
   const isPoint = (p: unknown) => Array.isArray(p) && p.length === 2 && p.every(Number.isInteger);
@@ -121,9 +121,9 @@ export function parseBoard(text: string): Board {
   const positive = (x: unknown) => x === undefined || (Number.isFinite(x) && (x as number) > 0);
   const valid =
     Array.isArray(data?.parts) && Array.isArray(data.wires) && Array.isArray(data.grounds) &&
-    data.parts.every((p) => typeof p.id === "string" && /^[A-Z]+\d+$/.test(p.id) && kinds.includes(p.kind) && isPoint(p.at) && [0, 1, 2, 3].includes(p.turn) && Number.isFinite(p.value) && positive(p.rating) && positive(p.freq)) &&
+    data.parts.every((p) => !!p && typeof p.id === "string" && /^[A-Z]+\d+$/.test(p.id) && kinds.includes(p.kind) && isPoint(p.at) && [0, 1, 2, 3].includes(p.turn) && Number.isFinite(p.value) && positive(p.rating) && positive(p.freq)) &&
     new Set(data.parts.map((p) => p.id)).size === data.parts.length &&
-    data.wires.every((w) => isPoint(w.from) && isPoint(w.to)) &&
+    data.wires.every((w) => !!w && isPoint(w.from) && isPoint(w.to)) &&
     data.grounds.every(isPoint);
   if (!valid) throw new Error("o arquivo não é um projeto do CIRCUIT OS");
   return data;
