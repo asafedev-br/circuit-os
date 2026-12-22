@@ -919,6 +919,7 @@ function run(files, opts) {
         case 'integer': { const v = arg(0); if (typeof v === 'number') return Math.trunc(v); throw new VErr('integer() só converte números. Para vetores use to_integer(unsigned(x)).', e.line); }
         case 'resize': { const v = arg(0), w = asInt(arg(1), e.line); const n = vecToInt(v, v.kind === 'signed'); return intToVec(n === null ? 0 : n, w, v.kind); }
         case 'shift_left': case 'shift_right': { const v = arg(0); return binop({ op: nm === 'shift_left' ? 'sll' : 'srl', l: { k: 'lit', v }, r: args[1], line: e.line }, sc, ctx); }
+        case 'rotate_left': case 'rotate_right': { const v = arg(0), c = arg(1); if (!isVec(v)) throw new VErr(nm + ' espera um vetor unsigned ou signed.', e.line); const len = v.vec.length, k = ((nm === 'rotate_left' ? c : -c) % len + len) % len; return mkVec(v.vec.slice(k).concat(v.vec.slice(0, k)), v.kind, v.left, v.dir); }
         case 'to_stdlogicvector': case 'to_slv': { const v = arg(0); return mkVec(v.vec.slice(), 'slv', v.left, v.dir); }
         case 'to_string': { const v = arg(0); return { str: isVec(v) ? v.vec.join('') : isEnum(v) ? v.en.lits[v.i].raw : typeof v === 'string' ? v : String(isTime(v) ? fmtTime(v.fs) : v) }; }
         case 'maximum': return Math.max(arg(0), arg(1)); case 'minimum': return Math.min(arg(0), arg(1));

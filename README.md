@@ -22,6 +22,19 @@ Monte um circuito no navegador, veja tensões e correntes e receba um diagnósti
 - Salva no navegador, abre e grava arquivo JSON, exporta SVG.
 - Funciona com mouse, toque ou teclado.
 
+## Área FPGA (Terasic DE0)
+
+![Placa DE0 em 3D, chaves, displays e o editor de VHDL](docs/fpga.png)
+
+O botão **FPGA** no topo abre `fpga.html`: escreva VHDL, grave na placa e mexa nela. A página e o Three.js só são baixados quando você entra.
+
+- Simulado: chaves SW0 a SW9, botões BUTTON0 a 2 (já sem repique, como na placa; dá para ligar o repique para estudar), LEDG0 a 9, displays HEX0 a HEX3 com ponto decimal e o clock CLOCK_50 (pino G21).
+- Os pinos vêm do `attribute chip_pin` no próprio código. A conferência avisa o que o Quartus recusaria.
+- O motor VHDL é próprio (`src/fpga/engine/motor.js`): ciclos delta, process, numeric_std, arrays, enum, port map entre entities.
+- Limites: não há generate, function, procedure, record nem alias; alguns erros de nome só aparecem quando a linha roda. O clock anda na casa de 0,3 milhão de ciclos por segundo (depende da máquina), cerca de 150 vezes mais devagar que os 50 MHz.
+- Da DE0 ficam de fora: LCD, VGA, PS/2, RS-232, cartão SD, memórias, GPIO e PLL. O LCD do modelo é decorativo.
+- O teste final continua sendo compilar no Quartus e gravar na placa.
+
 ## Como usar
 
 Escolha um exemplo no topo ou monte do zero. Selecione a ferramenta, clique na grade e ligue com **Fio**. Todo circuito precisa de um **Terra**. Valores aceitam notação de bancada: `4k7`, `10u`, `0,5`.
@@ -75,4 +88,11 @@ Ainda não existem:
 ## Licença
 
 MIT
+
+### Bibliotecas e fontes de terceiros
+
+- [Three.js](https://github.com/mrdoob/three.js), licença MIT, Copyright 2010-2025 three.js authors. Texto completo em `public/licencas/three-LICENSE.txt`.
+- [Barlow e Barlow Condensed](https://github.com/jpt/barlow) e [DM Mono](https://github.com/googlefonts/dm-mono), SIL Open Font License 1.1, carregadas do Google Fonts.
+
+Altera, Cyclone, Quartus, Terasic e DE0 são marcas dos seus donos. Este projeto não é afiliado a eles.
 

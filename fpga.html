@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08090b">
+  <title>CIRCUIT OS FPGA: programe a DE0 em VHDL</title>
+  <meta name="description" content="Simulador da placa Terasic DE0 no navegador: escreva VHDL, grave e use chaves, botões, LEDs e displays.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230f356b'/%3E%3Cpath d='M2 12h4l5-5h3' fill='none' stroke='%234fd8ff' stroke-width='1.8'/%3E%3Ccircle cx='3' cy='12' r='2' fill='%23f2cf6b'/%3E%3Ccircle cx='13' cy='7' r='2' fill='%23f2cf6b'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@500;600;700&family=DM+Mono:wght@300;400;500&display=swap">
+  <link rel="stylesheet" href="./src/ui/style.css">
+  <link rel="stylesheet" href="./src/fpga/style.css">
+</head>
+<body>
+  <svg id="deco" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+  <div class="device fpga">
+    <header class="top">
+      <div class="brand"><h1>Circuit OS</h1><p>placa FPGA DE0</p></div>
+      <nav class="views areas" aria-label="Área"><a href="./index.html">Circuito</a><a href="./fpga.html" aria-current="page">FPGA</a></nav>
+      <label class="program"><span>Exemplo</span><select id="example"></select></label>
+      <div class="ports">
+        <button id="open" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 13V3M6 7l4-4 4 4M4 13v4h12v-4"/></svg><span>Abrir</span></button>
+        <button id="save" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 9l4 4 4-4M4 13v4h12v-4"/></svg><span>Baixar<span class="long"> .vhd</span></span></button>
+        <button id="share" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 12l4-4M9 6l2-2a3.5 3.5 0 0 1 5 5l-2 2M11 14l-2 2a3.5 3.5 0 0 1-5-5l2-2"/></svg><span><span class="long">Copiar </span>link</span></button>
+        <input id="file" type="file" accept=".vhd,.vhdl,text/plain" hidden>
+      </div>
+    </header>
+
+    <section class="mesa" aria-label="Placa DE0">
+      <div id="board3d"><p class="loading">Montando a placa...</p></div>
+      <div class="cameras" role="group" aria-label="Câmera">
+        <button type="button" data-view="angulo" aria-pressed="true">Ângulo</button>
+        <button type="button" data-view="cima" aria-pressed="false">De cima</button>
+        <button type="button" data-view="chaves" aria-pressed="false">Chaves</button>
+        <button type="button" data-view="displays" aria-pressed="false">Displays</button>
+        <button type="button" id="names" aria-pressed="false">Nomes</button>
+      </div>
+      <p id="hint" aria-live="polite"></p>
+    </section>
+
+    <section class="io" aria-label="Saídas e clock">
+      <div class="hex">
+        <h2 class="cap">Displays</h2>
+        <p id="hex" role="img"></p>
+      </div>
+      <div class="leds">
+        <h2 class="cap">LEDG 9 a 0</h2>
+        <p id="leds" role="img"></p>
+      </div>
+      <div class="clock">
+        <h2 class="cap">Clock de 50 MHz</h2>
+        <div class="row">
+          <button type="button" id="run" aria-pressed="false">Ligar clock</button>
+          <button type="button" id="step">1 ciclo</button>
+          <select id="speed" aria-label="Velocidade do clock">
+            <option value="2">2 ciclos/s</option>
+            <option value="1000">1 mil ciclos/s</option>
+            <option value="0" selected>máxima</option>
+          </select>
+        </div>
+        <p id="clock-state"></p>
+      </div>
+      <label class="bounce"><input type="checkbox" id="bounce"> Simular repique nos contatos</label>
+    </section>
+
+    <div class="pins" role="group" aria-label="Chaves e botões da placa"></div>
+
+    <section class="editor" aria-label="Código VHDL">
+      <div class="editor-head">
+        <h2 class="cap">aula.vhd</h2>
+        <span id="state" aria-live="polite"></span>
+        <button type="button" id="load" title="Ctrl + Enter">Gravar na placa</button>
+      </div>
+      <p id="example-hint"></p>
+      <div class="code">
+        <pre id="gutter" aria-hidden="true"></pre>
+        <div class="code-area">
+          <pre id="paint" aria-hidden="true"></pre>
+          <textarea id="source" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Código VHDL" aria-describedby="report"></textarea>
+        </div>
+      </div>
+      <div id="report" aria-live="polite"></div>
+    </section>
+  </div>
+  <script type="module" src="./src/fpga/main.ts"></script>
+</body>
+</html>

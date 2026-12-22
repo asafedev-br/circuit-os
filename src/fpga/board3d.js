@@ -19,10 +19,10 @@ const LINHA_CHAVES = 5.05;
 const COR_SEG_OFF = new THREE.Color(0x2a1513), COR_SEG_ON = new THREE.Color(1.0, 0.08, 0.05);
 // regiões que a câmera enquadra: direção, alvo, meia largura (lw) e meia altura (lh) a caber no quadro
 const VISTAS = {
-  angulo: { dir: [-0.3, 14.8, 15.2], alvo: [0, 0, 0.6], lw: 8.9, lh: 5.2 },
-  cima: { dir: [0, 24, 0.5], alvo: [0, 0, 0.5], lw: 8.9, lh: 6.9 },
-  chaves: { dir: [0, 6.6, 7.6], alvo: [-1.6, 0, 3.7], lw: 6.5, lh: 3.1 },
-  displays: { dir: [0, 6.8, 5.9], alvo: [-4.6, 0, 2.7], lw: 3.7, lh: 2.3 },
+  angulo: { dir: [-0.3, 16, 14], alvo: [0, 0.3, 0.1], lw: 9.7, lh: 6.4 },
+  cima: { dir: [0, 24, 0.5], alvo: [0, 0.6, -0.55], lw: 8.6, lh: 8 },
+  chaves: { dir: [0, 6.6, 7.6], alvo: [-1.35, 0, 2.7], lw: 6.9, lh: 2.9 },
+  displays: { dir: [0, 6.8, 5.9], alvo: [-4.7, 0, 2.9], lw: 3.7, lh: 2.5 },
 };
 
 function tex(w, h, f) {
@@ -139,6 +139,7 @@ export class Board3D {
   // enquadra a região pedida: a distância vem do tamanho dela e do formato do quadro
   vista(tipo, suave = true) {
     const D = VISTAS[tipo] || VISTAS.angulo; this._vistaAtual = VISTAS[tipo] ? tipo : 'angulo';
+    this.el.classList.toggle('perto', tipo === 'displays'); // as letras dos segmentos só cabem de perto
     const a = new THREE.Vector3(...D.alvo);
     const asp = this.el.clientWidth / Math.max(1, this.el.clientHeight) || 1.6;
     if (tipo === 'chaves' && asp < 1.5) a.z -= 0.6; // quadro mais alto: sobe o foco para não sobrar fundo vazio embaixo
@@ -184,7 +185,7 @@ export class Board3D {
 
   parafusos() {
     const latao = mat(0xc9a227, { metalness: 0.85, roughness: 0.3 }), furo = mat(0xd8b64a, { metalness: 0.9, roughness: 0.35 });
-    [[-7.55, -5.75], [7.55, -5.75], [-7.55, 5.75], [7.55, 5.75]].forEach(([x, z]) => {
+    [[-7.68, -5.88], [7.68, -5.88], [-7.68, 5.9], [7.68, 5.9]].forEach(([x, z]) => {
       this.cil(0.17, 0.17, 0.86, latao, x, -0.49, z, 6);              // pé sob a placa
       this.cil(0.3, 0.3, 0.03, furo, x, Y + 0.015, z, 32);            // arruela
       this.cil(0.19, 0.19, 0.12, mat(0x9aa1ab, { metalness: 0.95, roughness: 0.3 }), x, Y + 0.09, z, 24);
@@ -280,8 +281,8 @@ export class Board3D {
       g.font = '600 34px Barlow, sans-serif'; g.fillText('UNIVERSITY', px(5.1), pz(5.45)); g.fillText('PROGRAM', px(5.1), pz(5.8));
       g.textAlign = 'center'; g.font = '600 34px "DM Mono", monospace';
       g.fillText('GPIO 0', px(3.2), pz(2.15)); g.fillText('GPIO 1', px(5.45), pz(2.15));
-      g.fillText('www.terasic.com', px(4.32), pz(-0.6)); g.fillText('POWER', px(-6.2), pz(-4.7)); g.fillText('LOAD', px(-5.3), pz(-4.7));
-      g.fillText('USB', px(-3.0), pz(-4.75)); g.fillText('VGA', px(-0.6), pz(-4.75)); g.fillText('PS2 KB/MS', px(1.7), pz(-4.75)); g.fillText('SD CARD', px(4.4), pz(-4.2));
+      g.font = '600 24px "DM Mono", monospace'; g.fillText('www.terasic.com', px(4.2), pz(-0.6)); g.font = '600 34px "DM Mono", monospace'; g.fillText('POWER', px(-6.2), pz(-4.7)); g.fillText('LOAD', px(-5.0), pz(-4.45));
+      g.fillText('USB', px(-3.0), pz(-4.5)); g.fillText('VGA', px(-0.6), pz(-4.75)); g.fillText('PS2', px(2.2), pz(-4.62)); g.fillText('SD CARD', px(4.4), pz(-3.7));
       g.fillText('FLASH', px(1.5), pz(2.15)); g.fillText('RUN', px(-7.55), pz(3.95)); g.fillText('PROG', px(-7.55), pz(2.05));
     };
     const t = tex(2048, 1587, desenha);
@@ -495,16 +496,16 @@ export class Board3D {
     if (!this.lcdTex) {
       this.lcdTex = tex(1024, 256, () => {});
       // módulo 16x2 grande, logo atrás dos displays, com a moldura preta de abas
-      const cx = -2.75, cz = -1.55;
-      this.caixa(7.9, 0.08, 3.5, 0x1b4a7a, cx, Y + 0.3, cz);                    // placa verde-azulada do módulo
-      this.caixa(7.6, 0.5, 3.0, mat(0x121316, { roughness: 0.55 }), cx, Y + 0.6, cz);
-      [-1, 1].forEach(sd => this.caixa(7.3, 0.06, 0.18, 0x24262b, cx, Y + 0.86, cz + sd * 1.12, false)); // frisos da moldura
-      this.caixa(6.3, 0.05, 1.75, 0x050506, cx, Y + 0.86, cz, false);
-      const tela = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 1.55), new THREE.MeshStandardMaterial({ map: this.lcdTex, emissive: 0xffffff, emissiveMap: this.lcdTex, emissiveIntensity: 0.75, roughness: 0.2, toneMapped: false }));
+      const cx = -3.15, cz = -1.55, e = 0.9; // um pouco menor que o original, para não cobrir o nome do FPGA
+      this.caixa(7.9 * e, 0.08, 3.5 * e, 0x1b4a7a, cx, Y + 0.3, cz);                    // placa verde-azulada do módulo
+      this.caixa(7.6 * e, 0.5, 3.0 * e, mat(0x121316, { roughness: 0.55 }), cx, Y + 0.6, cz);
+      [-1, 1].forEach(sd => this.caixa(7.3 * e, 0.06, 0.18, 0x24262b, cx, Y + 0.86, cz + sd * 1.01, false)); // frisos da moldura
+      this.caixa(6.3 * e, 0.05, 1.75 * e, 0x050506, cx, Y + 0.86, cz, false);
+      const tela = new THREE.Mesh(new THREE.PlaneGeometry(6.0 * e, 1.55 * e), new THREE.MeshStandardMaterial({ map: this.lcdTex, emissive: 0xffffff, emissiveMap: this.lcdTex, emissiveIntensity: 0.75, roughness: 0.2, toneMapped: false }));
       tela.rotation.x = -Math.PI / 2; tela.position.set(cx, Y + 0.89, cz); this.cena.add(tela);
       // pinos do LCD
       const g = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.1, 0.06), mat(0xd4af37, { metalness: 0.9 }), 16); const m4 = new THREE.Matrix4();
-      for (let i = 0; i < 16; i++) { m4.setPosition(-4.3 + i * 0.2, Y + 0.05, 0.35); g.setMatrixAt(i, m4); } this.cena.add(g);
+      for (let i = 0; i < 16; i++) { m4.setPosition(-4.6 + i * 0.2, Y + 0.05, 0.35); g.setMatrixAt(i, m4); } this.cena.add(g);
     }
     const c = this.lcdTex.userData.canvas, g = c.getContext('2d'), W = c.width, H = c.height;
     g.fillStyle = '#1A2C9E'; g.fillRect(0, 0, W, H);

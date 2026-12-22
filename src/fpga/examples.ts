@@ -35,8 +35,8 @@ end logica;
   },
   {
     id: "display",
-    name: "Numero das chaves no display",
-    hint: "SW3 a SW0 formam um numero em binario; HEX0 mostra de 0 a 9. O segmento acende com 0.",
+    name: "Número das chaves no display",
+    hint: "SW3 a SW0 formam um número em binário; HEX0 mostra de 0 a 9. O segmento acende com 0.",
     code: `${head(
       `    chave : in  std_logic_vector(3 downto 0);
     hex0  : out std_logic_vector(6 downto 0)`,
@@ -62,7 +62,7 @@ end logica;
   },
   {
     id: "botao",
-    name: "Botao conta apertos",
+    name: "Botão conta apertos",
     hint: "Aperte BUTTON0 para contar e BUTTON1 para zerar. Ligue o repique para ver um contato ruim.",
     code: `${head(
       `    botao : in  std_logic_vector(1 downto 0);
@@ -89,7 +89,7 @@ end logica;
   {
     id: "clock",
     name: "Pisca com o clock",
-    hint: "Ligue o clock. No navegador a placa anda bem mais devagar que 50 MHz, por isso META e pequena.",
+    hint: "Ligue o clock. No navegador a placa anda bem mais devagar que 50 MHz, por isso META é pequena.",
     code: `${head(
       `    clk : in  std_logic;
     led : out std_logic_vector(9 downto 0)`,

@@ -75,7 +75,7 @@ export function checkDesign(src: string, design: Design): Note[] {
   const clean = noComments(src);
   // Só conta "<=" que começa um comando; dentro de um if, "<=" é comparação.
   const assigned = (text: string) =>
-    [...text.matchAll(/(?:;|\bthen\b|\belse\b|\bbegin\b|\bloop\b|\bgenerate\b|\bselect\b|=>)\s*(\w+)\s*(?:\([^;=]*?\))?\s*<=/gi)].map((m) => m[1].toLowerCase());
+    [...text.matchAll(/(?:;|\bthen\b|\belse\b|\bbegin\b|\bloop\b|\bgenerate\b|\bselect\b|=>)\s*(\w+)\s*(?:\((?:[^;=()]|\([^;=()]*\))*\))?\s*<=/gi)].map((m) => m[1].toLowerCase());
 
   const arch = clean.slice(Math.max(0, clean.search(/\barchitecture\b/i)));
   const written = assigned(arch);
