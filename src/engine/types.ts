@@ -1,5 +1,5 @@
-/** R resistor, V fonte de tensão, I fonte de corrente, C capacitor, L indutor, D diodo, LED. */
-export type Kind = "R" | "V" | "I" | "C" | "L" | "D" | "LED";
+/** S chave, AC fonte senoidal, R resistor, V fonte de tensão, I fonte de corrente, C capacitor, L indutor, D diodo, LED. */
+export type Kind = "R" | "V" | "I" | "C" | "L" | "D" | "LED" | "S" | "AC";
 
 export interface Component {
   id: string;
@@ -7,10 +7,12 @@ export interface Component {
   /** Nó do terminal positivo (ânodo nos diodos). O nó "0" é o terra. */
   a: string;
   b: string;
-  /** Ohms, volts, amperes, farads ou henrys. Em D e LED é a queda direta em volts. */
+  /** Ohms, volts, amperes, farads ou henrys. Em D e LED, a queda direta; em AC, o pico; em S, 1 fechada e 0 aberta. */
   value: number;
   /** Potência máxima do resistor em watts. */
   rating?: number;
+  /** Frequência da fonte senoidal em hertz. */
+  freq?: number;
 }
 
 export interface Reading {

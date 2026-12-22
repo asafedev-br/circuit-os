@@ -15,6 +15,8 @@ export type Memory = Record<string, { v: number; i: number }>;
 export interface Step {
   dt: number;
   memory: Memory;
+  /** Instante que está sendo calculado, para as fontes senoidais. */
+  t: number;
   /** Primeiro passo usa Euler implícito; os demais, a regra do trapézio. */
   first: boolean;
 }
@@ -38,7 +40,7 @@ export function solve(parts: Component[], step?: Step): Solution {
   const names = [...new Set(parts.flatMap((c) => [c.a, c.b]))].filter((n) => n !== GROUND);
   const index = new Map(names.map((n, k) => [n, k]));
   // Fontes de tensão e indutores têm a própria corrente como incógnita.
-  const branches = parts.filter((c) => c.kind === "V" || c.kind === "L");
+  const branches = parts.filter((c) => c.kind === "V" || c.kind === "AC" || c.kind === "L");
   const size = names.length + branches.length;
   const junction = new Map(parts.filter(isDiode).map((c) => [c.id, 0]));
 
@@ -70,6 +72,7 @@ export function solve(parts: Component[], step?: Step): Solution {
     for (const c of parts) {
       if (c.kind === "R") conductance(c, 1 / c.value);
       else if (c.kind === "I") current(c, c.value);
+      else if (c.kind === "S") conductance(c, c.value ? 1e3 : 0); // fechada vale 1 miliohm
       else if (c.kind === "C" && step) {
         const past = step.memory[c.id];
         const g = ((step.first ? 1 : 2) * c.value) / step.dt;
@@ -98,6 +101,8 @@ export function solve(parts: Component[], step?: Step): Solution {
         A[row][b] -= 1;
       }
       if (c.kind === "V") z[row] = c.value;
+      // Em regime contínuo a senoide vale a sua média: zero.
+      else if (c.kind === "AC") z[row] = step ? c.value * Math.sin(2 * Math.PI * (c.freq ?? 60) * step.t) : 0;
       else if (step) {
         const past = step.memory[c.id];
         const r = ((step.first ? 1 : 2) * c.value) / step.dt;
@@ -127,7 +132,8 @@ export function solve(parts: Component[], step?: Step): Solution {
     let i = 0;
     if (c.kind === "R") i = v / c.value;
     else if (c.kind === "I") i = c.value;
-    else if (c.kind === "V" || c.kind === "L") i = x[names.length + branches.indexOf(c)];
+    else if (c.kind === "S") i = c.value ? v * 1e3 : 0;
+    else if (c.kind === "V" || c.kind === "AC" || c.kind === "L") i = x[names.length + branches.indexOf(c)];
     else if (c.kind === "C" && step) {
       const past = step.memory[c.id];
       const g = ((step.first ? 1 : 2) * c.value) / step.dt;
@@ -153,7 +159,7 @@ export function transient(parts: Component[], duration: number, steps = 500): Sa
 
   const samples: Sample[] = [];
   for (let n = 1; n <= steps; n++) {
-    const solution = solve(parts, { dt, memory, first: n === 1 });
+    const solution = solve(parts, { dt, memory, first: n === 1, t: n * dt });
     for (const id of Object.keys(memory)) {
       const { v, i } = solution.parts[id];
       memory[id] = { v, i };

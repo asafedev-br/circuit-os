@@ -1,4 +1,4 @@
-import { solve } from "./solve.ts";
+import { solve, transient } from "./solve.ts";
 import { GROUND, type Component, type Solution } from "./types.ts";
 
 export interface Finding {
@@ -62,7 +62,13 @@ export function inspect(parts: Component[]): Finding[] {
     if ((c.kind === "D" || c.kind === "LED") && !(c.value > 0 && c.value < 5)) {
       add("erro", "valor", [c.id], `${c.id} precisa de queda direta entre 0 e 5 V.`, "LED vermelho usa cerca de 2 V.");
     }
-    if (c.kind === "V" && c.a === c.b) {
+    if (c.kind === "AC" && !((c.freq ?? 60) > 0)) {
+      add("erro", "valor", [c.id], `${c.id} precisa de uma frequência maior que zero.`, "A rede elétrica usa 60 Hz.");
+    }
+    if (c.kind !== "V" && c.kind !== "AC" && c.kind !== "S" && c.a === c.b) {
+      add("aviso", "peca-em-curto", [c.id], `${c.id} está com os dois terminais no mesmo ponto e não faz nada.`, "Apague o fio que passa por cima da peça.");
+    }
+    if ((c.kind === "V" || c.kind === "AC") && c.a === c.b) {
       add("erro", "curto", [c.id], `${c.id} está em curto: os dois terminais estão ligados juntos.`, "Coloque uma carga entre os terminais.");
     }
   }
@@ -74,8 +80,9 @@ export function inspect(parts: Component[]): Finding[] {
   // Laço formado só por fontes de tensão e indutores não tem corrente definida.
   const loops = makeSets();
   for (const c of parts) {
-    if ((c.kind === "V" || c.kind === "L") && c.a !== c.b && !loops.join(c.a, c.b)) {
-      add("erro", "laco", [c.id], `${c.id} fecha um laço só com fontes e indutores, sem nada que limite a corrente.`, "Ponha um resistor em série dentro do laço.");
+    const conducts = c.kind === "V" || c.kind === "AC" || c.kind === "L" || (c.kind === "S" && c.value === 1);
+    if (conducts && c.a !== c.b && !loops.join(c.a, c.b)) {
+      add("erro", "laco", [c.id], `${c.id} fecha um laço só com fontes, indutores e chaves, sem nada que limite a corrente.`, "Ponha um resistor em série dentro do laço.");
     }
   }
 
@@ -89,7 +96,7 @@ export function inspect(parts: Component[]): Finding[] {
 
   // Sem caminho em CC até o terra, a tensão do nó fica indefinida.
   const dc = makeSets();
-  for (const c of parts) if (c.kind !== "C" && c.kind !== "I") dc.join(c.a, c.b);
+  for (const c of parts) if (c.kind !== "C" && c.kind !== "I" && !(c.kind === "S" && !c.value)) dc.join(c.a, c.b);
   const floating = parts.filter((c) => c.kind === "I" && dc.find(c.a) !== dc.find(c.b));
   if (floating.length > 0) {
     add("erro", "corrente-sem-retorno", floating.map((c) => c.id), "A corrente da fonte não tem caminho de volta.", "Feche o circuito com um resistor em paralelo à fonte.");
@@ -98,9 +105,9 @@ export function inspect(parts: Component[]): Finding[] {
 }
 
 /** Problemas elétricos, que dependem das tensões e correntes calculadas. */
-export function review(parts: Component[], solution: Solution): Finding[] {
+export function review(parts: Component[], solution: Solution, alternating = false): Finding[] {
   const found: Finding[] = [];
-  const supply = Math.max(0, ...parts.filter((c) => c.kind === "V").map((c) => Math.abs(c.value)));
+  const supply = Math.max(0, ...parts.filter((c) => c.kind === "V" || c.kind === "AC").map((c) => Math.abs(c.value)));
   for (const c of parts) {
     const { v, i, p } = solution.parts[c.id];
     if (c.kind === "R") {
@@ -125,7 +132,7 @@ export function review(parts: Component[], solution: Solution): Finding[] {
           message: `${c.id} recebe ${mA(i)}, acima do limite de 20 mA.`,
           fix: `Coloque em série um resistor de cerca de ${num(needed)} ohms para ficar em 10 mA.`,
         });
-      } else if (v < -0.1) {
+      } else if (v < -0.1 && !alternating) {
         found.push({ level: "aviso", code: "led-invertido", ids: [c.id], message: `${c.id} está invertido e não acende.`, fix: "Troque os terminais de lugar." });
       }
     }
@@ -136,17 +143,38 @@ export function review(parts: Component[], solution: Solution): Finding[] {
 export interface Report {
   findings: Finding[];
   solution: Solution | null;
+  /** Verdadeiro quando há fonte senoidal: tensão e corrente são picos, potência é média. */
+  alternating: boolean;
 }
 
-/** Inspeciona a montagem, resolve em CC quando possível e confere os limites. */
+/** Com fonte senoidal não existe regime contínuo: mede picos e potência média no último de 6 períodos. */
+export function measureAlternating(parts: Component[]): Solution {
+  const slowest = Math.min(...parts.filter((c) => c.kind === "AC").map((c) => c.freq ?? 60));
+  const samples = transient(parts, 6 / slowest, 1200).slice(-200);
+  const peak = (values: number[]) => values.reduce((best, x) => (Math.abs(x) > Math.abs(best) ? x : best), 0);
+  const result: Solution = { nodes: {}, parts: {} };
+  for (const node of Object.keys(samples[0].nodes)) result.nodes[node] = peak(samples.map((s) => s.nodes[node]));
+  for (const c of parts) {
+    const readings = samples.map((s) => s.parts[c.id]);
+    result.parts[c.id] = {
+      v: Math.max(...readings.map((r) => Math.abs(r.v))),
+      i: Math.max(...readings.map((r) => Math.abs(r.i))),
+      p: readings.reduce((sum, r) => sum + r.p, 0) / readings.length,
+    };
+  }
+  return result;
+}
+
+/** Inspeciona a montagem, resolve quando possível e confere os limites. */
 export function analyze(parts: Component[]): Report {
   const findings = inspect(parts);
-  if (parts.length === 0 || findings.some((f) => f.level === "erro")) return { findings, solution: null };
+  const alternating = parts.some((c) => c.kind === "AC");
+  if (parts.length === 0 || findings.some((f) => f.level === "erro")) return { findings, solution: null, alternating };
   try {
-    const solution = solve(parts);
-    return { findings: [...findings, ...review(parts, solution)], solution };
+    const solution = alternating ? measureAlternating(parts) : solve(parts);
+    return { findings: [...findings, ...review(parts, solution, alternating)], solution, alternating };
   } catch (error) {
     findings.push({ level: "erro", code: "sem-solucao", ids: [], message: `Não foi possível calcular: ${(error as Error).message}.`, fix: "Revise as ligações e os valores." });
-    return { findings, solution: null };
+    return { findings, solution: null, alternating };
   }
 }

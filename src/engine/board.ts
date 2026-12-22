@@ -11,6 +11,7 @@ export interface Part {
   turn: number;
   value: number;
   rating?: number;
+  freq?: number;
 }
 
 export interface Wire {
@@ -88,27 +89,37 @@ export function netlist(board: Board): Netlist {
   };
   const parts = board.parts.map((part) => {
     const [a, b] = terminals(part);
-    return { id: part.id, kind: part.kind, a: name(a), b: name(b), value: part.value, rating: part.rating };
+    return { id: part.id, kind: part.kind, a: name(a), b: name(b), value: part.value, rating: part.rating, freq: part.freq };
   });
   return { parts, nodeAt: (point) => (known.has(String(point)) ? name(point) : undefined) };
 }
 
 /** Próximo nome livre: R1, R2, C1. */
 export function nextId(board: Board, kind: Kind): string {
-  const prefix = kind === "LED" ? "LED" : kind;
+  const prefix = kind;
   let n = 1;
   while (board.parts.some((p) => p.id === `${prefix}${n}`)) n++;
   return `${prefix}${n}`;
 }
 
 /** Valida um projeto vindo de arquivo ou do armazenamento. */
+/** Mantém os dois terminais dentro da grade. */
+export function fit(at: Point, turn: number, cols: number, rows: number): Point {
+  const [dx, dy] = DIRECTIONS[turn];
+  const clamp = (v: number, delta: number, max: number) => Math.min(max - Math.max(0, delta), Math.max(-Math.min(0, delta), v));
+  return [clamp(at[0], dx * LENGTH, cols), clamp(at[1], dy * LENGTH, rows)];
+}
+
 export function parseBoard(text: string): Board {
   const data = JSON.parse(text) as Board;
   const isPoint = (p: unknown) => Array.isArray(p) && p.length === 2 && p.every(Number.isInteger);
-  const kinds = ["R", "V", "I", "C", "L", "D", "LED"];
+  const kinds = ["R", "V", "I", "C", "L", "D", "LED", "S", "AC"];
+  // O arquivo pode vir de qualquer um: só entram números de verdade, que depois vão para a página.
+  const positive = (x: unknown) => x === undefined || (Number.isFinite(x) && (x as number) > 0);
   const valid =
     Array.isArray(data?.parts) && Array.isArray(data.wires) && Array.isArray(data.grounds) &&
-    data.parts.every((p) => typeof p.id === "string" && /^[A-Z]+\d+$/.test(p.id) && kinds.includes(p.kind) && isPoint(p.at) && [0, 1, 2, 3].includes(p.turn) && typeof p.value === "number") &&
+    data.parts.every((p) => typeof p.id === "string" && /^[A-Z]+\d+$/.test(p.id) && kinds.includes(p.kind) && isPoint(p.at) && [0, 1, 2, 3].includes(p.turn) && Number.isFinite(p.value) && positive(p.rating) && positive(p.freq)) &&
+    new Set(data.parts.map((p) => p.id)).size === data.parts.length &&
     data.wires.every((w) => isPoint(w.from) && isPoint(w.to)) &&
     data.grounds.every(isPoint);
   if (!valid) throw new Error("o arquivo não é um projeto do CIRCUIT OS");
