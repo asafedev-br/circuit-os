@@ -71,3 +71,8 @@ Ainda não existem:
 ## Licença
 
 MIT
+
+## Conserto e ponta de prova
+
+- Nos erros que têm saída segura, o botão **Consertar** aplica o valor sugerido (Ctrl+Z desfaz).
+- Passe o mouse sobre um fio para ler a tensão daquele ponto.

@@ -1,5 +1,5 @@
 import { AREA, fit, netlist, nextId, parseBoard, route, terminals, type Board, type Part, type Point } from "../engine/board.ts";
-import { analyze, type Report } from "../engine/diagnose.ts";
+import { analyze, repair, type Report } from "../engine/diagnose.ts";
 import { EXAMPLES } from "../engine/examples.ts";
 import { suggestDuration, transient, type Sample } from "../engine/solve.ts";
 import type { Kind } from "../engine/types.ts";
@@ -203,6 +203,15 @@ function drawPanel() {
       if (index >= 0) select({ type: "part", index });
     };
     li.append(button);
+    const action = report.solution && repair(netlist(board).parts, report.solution, f);
+    if (action) {
+      const mend = document.createElement("button");
+      mend.type = "button";
+      mend.className = "mend";
+      mend.textContent = action.label;
+      mend.onclick = () => change(() => Object.assign(board.parts.find((p) => p.id === action.id)!, action.patch));
+      li.append(mend);
+    }
     list.append(li);
   }
 
@@ -453,7 +462,25 @@ boardEl.addEventListener("pointermove", (event) => {
       update();
     }
   } else if (tool !== "select") drawBoard();
+  else probe(point);
 });
+
+boardEl.addEventListener("pointerleave", () => boardEl.querySelector(".tip")?.remove());
+
+/** Ponta de prova: passar sobre um fio ou terminal mostra a tensão daquele nó. */
+function probe(point: Point) {
+  boardEl.querySelector(".tip")?.remove();
+  const node = netlist(board).nodeAt(point);
+  const volts = node === undefined ? undefined : report.solution?.nodes[node];
+  if (volts === undefined) return;
+  const [x, y] = [point[0] * CELL, point[1] * CELL];
+  const text = formatValue(volts, "V");
+  const width = text.length * 8.5 + 16;
+  const tip = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  tip.setAttribute("class", "tip");
+  tip.innerHTML = `<circle cx="${x}" cy="${y}" r="7"/><path d="M${x} ${y}L${x + 16} ${y - 22}"/><rect x="${x + 14}" y="${y - 44}" width="${width}" height="24" rx="3"/><text x="${x + 22}" y="${y - 27}">${text}</text>`;
+  boardEl.append(tip);
+}
 
 boardEl.addEventListener("pointerup", () => {
   if (drag?.moved) {
@@ -600,7 +627,12 @@ $("export").onclick = () => {
       (el as SVGElement).style.setProperty(prop, style.getPropertyValue(prop));
     }
   });
-  copy.querySelectorAll(".flow, .cursor, .ghost, .anchor, .halo").forEach((el) => el.remove());
+  copy.querySelectorAll(".flow, .cursor, .ghost, .anchor, .halo, .tip").forEach((el) => el.remove());
+  // O desenho é claro: sem o fundo cobalto ele sumiria num visualizador branco.
+  const view = boardEl.viewBox.baseVal;
+  const paper = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+  for (const [name, value] of Object.entries({ x: view.x, y: view.y, width: view.width, height: view.height, fill: "#1746c8" })) paper.setAttribute(name, String(value));
+  copy.prepend(paper);
   copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
   download("circuito.svg", "image/svg+xml", copy.outerHTML);
 };

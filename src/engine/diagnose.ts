@@ -140,6 +140,35 @@ export function review(parts: Component[], solution: Solution, alternating = fal
   return found;
 }
 
+export interface Repair {
+  id: string;
+  patch: { value?: number; rating?: number };
+  label: string;
+}
+
+/** Potências comerciais de resistor, em watts. */
+const RATINGS = [0.25, 0.5, 1, 2, 3, 5, 10];
+
+/** Conserto de um clique, quando existe um seguro; caso contrário, null. */
+export function repair(parts: Component[], solution: Solution, finding: Finding): Repair | null {
+  const target = parts.find((c) => c.id === finding.ids[0]);
+  if (!target) return null;
+  if (finding.code === "led-corrente") {
+    // Serve o resistor que está em série: o que leva a mesma corrente do LED.
+    const current = Math.abs(solution.parts[target.id].i);
+    const series = parts.find((c) => c.kind === "R" && Math.abs(Math.abs(solution.parts[c.id].i) - current) < current * 1e-3);
+    const supply = Math.max(0, ...parts.filter((c) => c.kind === "V" || c.kind === "AC").map((c) => Math.abs(c.value)));
+    if (!series) return null;
+    const value = nextE12(Math.max(1, (supply - target.value) / 0.01));
+    return value > series.value ? { id: series.id, patch: { value }, label: `Consertar: ${series.id} passa a ${num(value)} ohms` } : null;
+  }
+  if (finding.code === "potencia") {
+    const rating = RATINGS.find((w) => w >= solution.parts[target.id].p * 2);
+    return rating ? { id: target.id, patch: { rating }, label: `Consertar: usar ${target.id} de ${num(rating)} W` } : null;
+  }
+  return null;
+}
+
 export interface Report {
   findings: Finding[];
   solution: Solution | null;

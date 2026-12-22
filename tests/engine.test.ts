@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyze, inspect, nextE12 } from "../src/engine/diagnose.ts";
+import { analyze, inspect, nextE12, repair } from "../src/engine/diagnose.ts";
 import { solveLinear } from "../src/engine/linear.ts";
 import { solve, transient } from "../src/engine/solve.ts";
 import type { Component, Kind } from "../src/engine/types.ts";
@@ -112,5 +112,37 @@ describe("duração muito maior que a constante de tempo", () => {
     const values = transient([p("V1", "V", "a", "0", 5), p("R1", "R", "a", "c", 1000), p("C1", "C", "c", "0", 1e-6)], 100, 1000).map((s) => s.nodes.c);
     for (const v of values) expect(v).toBeLessThanOrEqual(5.001);
     for (let n = 1; n < values.length; n++) expect(values[n]).toBeGreaterThanOrEqual(values[n - 1] - 1e-9);
+  });
+});
+
+describe("conserto de um clique", () => {
+  const circuit = (ohms: number): Component[] => [
+    { id: "V1", kind: "V", a: "in", b: "0", value: 9 },
+    { id: "R1", kind: "R", a: "in", b: "mid", value: ohms },
+    { id: "LED1", kind: "LED", a: "mid", b: "0", value: 2 },
+  ];
+  const fixes = (parts: Component[]) => {
+    const report = analyze(parts);
+    return report.findings.map((f) => repair(parts, report.solution!, f));
+  };
+
+  it("troca o resistor em série e os dois erros somem", () => {
+    const parts = circuit(10);
+    const [power, led] = fixes(parts);
+    expect(power).toMatchObject({ id: "R1", patch: { rating: 10 } });
+    expect(led).toMatchObject({ id: "R1", patch: { value: 820 } });
+    Object.assign(parts[1], led!.patch);
+    expect(analyze(parts).findings).toEqual([]);
+  });
+
+  it("não inventa conserto sem resistor em série ou sem peça", () => {
+    const direct: Component[] = [
+      { id: "V1", kind: "V", a: "in", b: "0", value: 3 },
+      { id: "LED1", kind: "LED", a: "in", b: "0", value: 2 },
+    ];
+    expect(fixes(direct)).toEqual([null]);
+    const report = analyze(circuit(10));
+    expect(repair(circuit(10), report.solution!, { level: "aviso", code: "solto", ids: ["X"], message: "", fix: "" })).toBeNull();
+    expect(repair(circuit(10), report.solution!, { level: "aviso", code: "solto", ids: ["R1"], message: "", fix: "" })).toBeNull();
   });
 });
