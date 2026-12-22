@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CIRCUIT OS: monte, simule e entenda circuitos</title>
+  <meta name="description" content="Editor e simulador de circuitos no navegador, com diagnóstico em português.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M0 8h3l1.5-4 3 8 3-8L12 8h4' fill='none' stroke='%233355FF' stroke-width='1.8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./src/ui/style.css">
+</head>
+<body>
+  <header>
+    <h1>CIRCUIT OS</h1>
+    <label class="example">Exemplo <select id="example"></select></label>
+    <div class="actions">
+      <button id="undo" type="button">Desfazer</button>
+      <button id="clear" type="button">Limpar</button>
+      <button id="open" type="button">Abrir</button>
+      <button id="save" type="button">Salvar arquivo</button>
+      <button id="export" type="button">Exportar SVG</button>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+    </div>
+  </header>
+  <main>
+    <nav id="tools" aria-label="Ferramentas"></nav>
+    <section class="bench" aria-label="Bancada">
+      <svg id="board" viewBox="0 0 640 400" tabindex="0" role="application" aria-label="Esquema do circuito. Setas movem o cursor, Enter usa a ferramenta, Delete apaga."></svg>
+      <p id="hint" aria-live="polite"></p>
+      <div id="scope" hidden>
+        <div class="scope-head">
+          <h2>Resposta no tempo</h2>
+          <label>Duração <input id="duration" size="6" inputmode="decimal"> s</label>
+        </div>
+        <svg id="graph" viewBox="0 0 640 150" preserveAspectRatio="none" role="img" aria-label="Gráfico da resposta no tempo"></svg>
+        <p id="probe"></p>
+      </div>
+    </section>
+    <aside>
+      <section id="properties"></section>
+      <section>
+        <h2>Diagnóstico</h2>
+        <ul id="findings" aria-live="polite"></ul>
+      </section>
+      <section>
+        <h2>Medições em regime</h2>
+        <table id="readings"></table>
+      </section>
+    </aside>
+  </main>
+  <script type="module" src="./src/ui/main.ts"></script>
+</body>
+</html>

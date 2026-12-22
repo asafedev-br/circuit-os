@@ -1,0 +1,22 @@
+import type { Kind } from "../engine/types.ts";
+
+/** Desenho de cada componente, deitado, entre (0,0) e (80,0). */
+export const SYMBOL: Record<Kind, string> = {
+  R: '<path d="M0 0H20l3-9 7 18 7-18 7 18 7-18 6 9h23"/>',
+  V: '<path d="M0 0H24M56 0H80"/><circle cx="40" cy="0" r="16"/><path d="M29 0h8m-4-4v8M46 0h8"/>',
+  I: '<path d="M0 0H24M56 0H80"/><circle cx="40" cy="0" r="16"/><path d="M31 0h17m-6-5 6 5-6 5"/>',
+  C: '<path d="M0 0H35M45 0H80M35-14V14M45-14V14"/>',
+  L: '<path d="M0 0H18a5.5 7 0 0 1 11 0a5.5 7 0 0 1 11 0a5.5 7 0 0 1 11 0a5.5 7 0 0 1 11 0H80"/>',
+  D: '<path d="M0 0H30M50 0H80M50-11V11M30-11 50 0 30 11Z"/>',
+  LED: '<path d="M0 0H30M50 0H80M50-11V11M30-11 50 0 30 11ZM42-13l7-8m-5 0h5v5M51-9l7-8m-5 0h5v5"/>',
+};
+
+export const INFO: Record<Kind, { name: string; unit: string; value: number; key: string }> = {
+  R: { name: "Resistor", unit: "Ω", value: 1000, key: "r" },
+  V: { name: "Fonte de tensão", unit: "V", value: 9, key: "v" },
+  I: { name: "Fonte de corrente", unit: "A", value: 0.01, key: "i" },
+  C: { name: "Capacitor", unit: "F", value: 1e-6, key: "c" },
+  L: { name: "Indutor", unit: "H", value: 0.1, key: "l" },
+  D: { name: "Diodo", unit: "V", value: 0.7, key: "d" },
+  LED: { name: "LED", unit: "V", value: 2, key: "e" },
+};
