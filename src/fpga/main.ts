@@ -1,10 +1,12 @@
 import { Board, emptyInputs, emptyOutputs, glyph, toError, type CompileError, type Outputs } from "./board.ts";
 import type { Board3D, View } from "./board3d.js";
+import { download } from "../download.ts";
 import { EXAMPLES } from "./examples.ts";
+import { colorize, escape } from "./highlight.ts";
+import { codeFromHash, hashFromCode } from "./link.ts";
 import { BUTTON_PINS, SW_PINS } from "./pins.ts";
 
 const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelector(sel) as unknown as T;
-const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const STORE = "circuitos.fpga";
 
 const source = $<HTMLTextAreaElement>("#source");
@@ -14,23 +16,10 @@ const inputs = emptyInputs();
 let board: Board | null = null;
 let view: Board3D | null = null;
 let failure: CompileError | null = null;
-let loaded = "";
 let shown = "";
 
 
 /* ---------- editor ---------- */
-
-const KEYWORDS = /\b(library|use|entity|is|port|in|out|inout|buffer|end|architecture|of|signal|variable|constant|begin|process|if|then|elsif|else|case|when|others|with|select|for|loop|while|wait|until|attribute|type|subtype|array|downto|to|and|or|not|xor|nand|nor|xnor|std_logic|std_logic_vector|unsigned|signed|integer|range|string|generic|map|component)\b/gi;
-
-function colorize(line: string): string {
-  const at = line.indexOf("--");
-  const code = at < 0 ? line : line.slice(0, at);
-  const painted = code
-    .split(/("[^"]*"|'.')/)
-    .map((part, i) => (i % 2 ? `<span class="s">${escape(part)}</span>` : escape(part).replace(KEYWORDS, '<span class="k">$1</span>')))
-    .join("");
-  return painted + (at < 0 ? "" : `<span class="c">${escape(line.slice(at))}</span>`);
-}
 
 function drawCode(): void {
   const lines = source.value.split("\n");
@@ -74,7 +63,6 @@ function load(): void {
   try {
     const next = new Board(source.value, inputs);
     board = next;
-    loaded = source.value;
     failure = null;
   } catch (e) {
     failure = toError(e);
@@ -263,14 +251,23 @@ $("#step").addEventListener("click", () => {
 
 /* ---------- arquivo, link, exemplos ---------- */
 
-const toBase64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const fromBase64 = (s: string) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)));
-
 function save(): void {
+  // O link compartilhado vale até o código mudar; senão recarregar a página desfaria a mudança.
+  const shared = sharedCode();
+  if (shared !== null && shared !== source.value) history.replaceState(null, "", location.pathname + location.search);
   try {
     localStorage.setItem(STORE, source.value);
   } catch {
     /* sem armazenamento, só não lembra */
+  }
+}
+
+/** Código que veio no endereço; null sem link ou com link quebrado. */
+function sharedCode(): string | null {
+  try {
+    return codeFromHash(location.hash);
+  } catch {
+    return null;
   }
 }
 
@@ -295,7 +292,7 @@ function open(code: string): void {
 select.addEventListener("change", () => {
   const example = EXAMPLES.find((e) => e.id === select.value);
   if (!example) return;
-  const mine = loaded && !EXAMPLES.some((e) => e.code === source.value);
+  const mine = source.value.trim() !== "" && !EXAMPLES.some((e) => e.code === source.value);
   if (mine && !confirm("Trocar pelo exemplo apaga o seu código. Continuar?")) {
     select.value = "";
     return;
@@ -336,14 +333,10 @@ file.addEventListener("change", async () => {
   file.value = "";
 });
 $("#save").addEventListener("click", () => {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([source.value], { type: "text/plain" }));
-  link.download = "aula.vhd";
-  link.click();
-  URL.revokeObjectURL(link.href);
+  download("aula.vhd", "text/plain", source.value);
 });
 $("#share").addEventListener("click", async () => {
-  const url = `${location.href.split("#")[0]}#c=${toBase64(source.value)}`;
+  const url = `${location.href.split("#")[0]}${hashFromCode(source.value)}`;
   try {
     await navigator.clipboard.writeText(url);
     hint("Link copiado. O código vai dentro do próprio endereço.");
@@ -355,8 +348,8 @@ $("#share").addEventListener("click", async () => {
 
 function initialCode(): string {
   try {
-    const shared = /^#c=(.+)$/.exec(location.hash)?.[1];
-    if (shared) return fromBase64(shared);
+    const shared = codeFromHash(location.hash);
+    if (shared !== null) return shared;
     const saved = localStorage.getItem(STORE);
     if (saved) return saved;
   } catch {
