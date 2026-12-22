@@ -21,6 +21,10 @@
 .rot { font: 500 11px var(--mono); color: var(--silk); background: var(--chip); border-radius: 2px; padding: 1px 5px; }
 .rot.mini, .rot.letra, #board3d:not(.com-nomes) .rot.nome { display: none; }
 #board3d.com-nomes .rot.mini, #board3d.com-nomes.perto .rot.letra { display: block; }
+/* placa estreita e vista de longe: um nome só para os quatro displays */
+.rot.junto, #board3d.estreito:not(.perto) .rot.hex { display: none !important; }
+#board3d.estreito.com-nomes:not(.perto) .rot.junto { display: block !important; }
+#board3d.estreito .rot.letra { font-size: 8px; padding: 0 2px; }
 .dica3d { position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap; font: 11px var(--mono); background: var(--chip); border: 1px solid var(--ciano); color: var(--ciano); border-radius: 3px; padding: 3px 8px; }
 .dica3d b { font-weight: 500; }
 

@@ -17,12 +17,13 @@ const LED_X = i => 3.7 - i * 0.64;
 const LED_Z = 3.5;
 const LINHA_CHAVES = 5.05;
 const COR_SEG_OFF = new THREE.Color(0x2a1513), COR_SEG_ON = new THREE.Color(1.0, 0.08, 0.05);
-// regiões que a câmera enquadra: direção, alvo, meia largura (lw) e meia altura (lh) a caber no quadro
+// regiões que a câmera enquadra: direção, alvo, meia largura (lw) e meia altura (lh) a caber no quadro.
+// "alto" substitui valores quando o quadro é mais alto (celular)
 const VISTAS = {
   angulo: { dir: [-0.3, 16, 14], alvo: [0, 0.3, 0.1], lw: 9.7, lh: 6.4 },
   cima: { dir: [0, 24, 0.5], alvo: [0, 0.6, -0.55], lw: 8.6, lh: 8 },
-  chaves: { dir: [0, 6.6, 7.6], alvo: [-1.35, 0, 2.7], lw: 6.9, lh: 2.9 },
-  displays: { dir: [0, 6.8, 5.9], alvo: [-4.7, 0, 2.9], lw: 3.7, lh: 2.5 },
+  chaves: { dir: [0, 10, 8], alvo: [-1.05, 0, 1.6], lw: 8.1, lh: 3.6, alto: { alvo: [-1.3, 0, 0.3], lw: 6.9 } },
+  displays: { dir: [0, 8, 5.6], alvo: [-3.75, 0, 3.9], lw: 4.5, lh: 2.8, alto: { alvo: [-3.75, 0, 3] } },
 };
 
 function tex(w, h, f) {
@@ -128,6 +129,7 @@ export class Board3D {
 
   tamanho() {
     const w = this.el.clientWidth, h = this.el.clientHeight; if (!w || !h) return;
+    this.el.classList.toggle('estreito', w < 600);
     this.cam.aspect = w / h;
     this.cam.fov = w / h < 1.1 ? 36 : 30; // tela estreita: abre um pouco o ângulo
     this.cam.updateProjectionMatrix();
@@ -140,11 +142,10 @@ export class Board3D {
   vista(tipo, suave = true) {
     const D = VISTAS[tipo] || VISTAS.angulo; this._vistaAtual = VISTAS[tipo] ? tipo : 'angulo';
     this.el.classList.toggle('perto', tipo === 'displays'); // as letras dos segmentos só cabem de perto
-    const a = new THREE.Vector3(...D.alvo);
-    const asp = this.el.clientWidth / Math.max(1, this.el.clientHeight) || 1.6;
-    if (tipo === 'chaves' && asp < 1.5) a.z -= 0.6; // quadro mais alto: sobe o foco para não sobrar fundo vazio embaixo
+        const asp = this.el.clientWidth / Math.max(1, this.el.clientHeight) || 1.6;
+    const F = asp < 1.5 ? { ...D, ...D.alto } : D, a = new THREE.Vector3(...F.alvo);
     const tg = Math.tan(this.cam.fov * Math.PI / 360);
-    const dist = Math.min(48, Math.max(7, D.lw * 1.02 / (tg * asp), D.lh * 1.02 / tg));
+    const dist = Math.min(48, Math.max(7, F.lw * 1.02 / (tg * asp), F.lh * 1.02 / tg));
     const p = new THREE.Vector3(...D.dir).normalize().multiplyScalar(dist).add(a);
     if (!suave || matchMedia('(prefers-reduced-motion: reduce)').matches) { this.cam.position.copy(p); this.ctl.target.copy(a); this.voo = null; this.ctl?.update(); this.pede(); return; }
     this._usuario = false; this.voo = { de: this.cam.position.clone(), para: p, ad: this.ctl.target.clone(), ap: a, t: 0 }; this.pede();
@@ -153,12 +154,12 @@ export class Board3D {
   luzes() {
     this.cena.add(new THREE.HemisphereLight(0xdfe6ff, 0x1a1d22, 0.7));
     const sol = new THREE.DirectionalLight(0xfff6ea, 2.4); sol.position.set(-7, 16, 9); sol.castShadow = true;
-    sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.02;
+    sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.02; sol.shadow.radius = 6;
     Object.assign(sol.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 50 });
     this.cena.add(sol);
     const fill = new THREE.DirectionalLight(0xdbe6ff, 0.6); fill.position.set(9, 6, -8); this.cena.add(fill);
-    const chao = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShadowMaterial({ opacity: 0.4 }));
-    chao.rotation.x = -Math.PI / 2; chao.position.y = -1.02; chao.receiveShadow = true; this.cena.add(chao);
+    const chao = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShadowMaterial({ opacity: 0.22 }));
+    chao.rotation.x = -Math.PI / 2; chao.position.y = -0.93; chao.receiveShadow = true; this.cena.add(chao); // logo abaixo dos pés, senão a placa parece flutuar
   }
 
   // ---------- ajudantes de geometria ----------
@@ -277,11 +278,9 @@ export class Board3D {
       g.font = '600 30px "DM Mono", monospace';
       for (let i = 0; i < 10; i++) g.fillText('LEDG' + i, px(LED_X(i)), pz(LED_Z + 0.42));
       for (let d = 0; d < 4; d++) g.fillText('HEX' + d, px(HEX_X(d)), pz(HEX_Z - 1.0));
-      g.font = '800 70px Barlow, sans-serif'; g.textAlign = 'left'; g.fillText('ALTERA', px(5.05), pz(4.95));
-      g.font = '600 34px Barlow, sans-serif'; g.fillText('UNIVERSITY', px(5.1), pz(5.45)); g.fillText('PROGRAM', px(5.1), pz(5.8));
       g.textAlign = 'center'; g.font = '600 34px "DM Mono", monospace';
       g.fillText('GPIO 0', px(3.2), pz(2.15)); g.fillText('GPIO 1', px(5.45), pz(2.15));
-      g.font = '600 24px "DM Mono", monospace'; g.fillText('www.terasic.com', px(4.2), pz(-0.6)); g.font = '600 34px "DM Mono", monospace'; g.fillText('POWER', px(-6.2), pz(-4.7)); g.fillText('LOAD', px(-5.0), pz(-4.45));
+      g.font = '600 34px "DM Mono", monospace'; g.fillText('POWER', px(-6.2), pz(-4.7)); g.fillText('LOAD', px(-5.0), pz(-4.45));
       g.fillText('USB', px(-3.0), pz(-4.5)); g.fillText('VGA', px(-0.6), pz(-4.75)); g.fillText('PS2', px(2.2), pz(-4.62)); g.fillText('SD CARD', px(4.4), pz(-3.7));
       g.fillText('FLASH', px(1.5), pz(2.15)); g.fillText('RUN', px(-7.55), pz(3.95)); g.fillText('PROG', px(-7.55), pz(2.05));
     };
@@ -441,8 +440,9 @@ export class Board3D {
       const dgl = this.glowSprite(0xff2a10, 0.3); dgl.position.set(cx + 0.32, Y + 0.39, cz + 0.6); this.cena.add(dgl);
       this.pontos.push({ m: dp, gl: dgl, alvo: 0, v: 0 });
       this.segs.push(lista);
-      this.rotulo('HEX' + d, cx, 1.0, cz - 1.05, 'nome');
+      this.rotulo('HEX' + d, cx, 1.0, cz - 1.05, 'nome hex');
     }
+    this.rotulo('HEX3..HEX0', (HEX_X(0) + HEX_X(3)) / 2, 1.0, HEX_Z - 1.05, 'nome junto'); // em tela estreita os quatro não cabem
     this.letras = 'abcdefg'.split('').map((l, i) => { const [sx, sz] = P[i]; return this.rotulo(l + i, HEX_X(0) + sx * 1.45 - inc * sz, 0.7, HEX_Z + sz * 1.35, 'letra'); });
   }
 
