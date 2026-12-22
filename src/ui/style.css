@@ -308,7 +308,7 @@ td small { font-size: 10px; color: var(--chip-2); margin-left: 4px; }
   #segments { margin-top: 10px; }
   #segments li span { display: inline; }
   #expand { display: block; border-top: 1px solid var(--chip-linha); padding: 10px; font: 600 13px var(--legenda); text-transform: uppercase; letter-spacing: .06em; color: var(--ciano); }
-  .scope-tools label { font-size: 0; }
+  .scope-tools label { font-size: 11px; white-space: nowrap; }
   .scope-tools input { font-size: 12px; }
   .tabs { flex-wrap: wrap; }
   .graph-head { flex-wrap: wrap; }
