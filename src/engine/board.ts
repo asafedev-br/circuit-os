@@ -103,11 +103,14 @@ export function nextId(board: Board, kind: Kind): string {
 }
 
 /** Valida um projeto vindo de arquivo ou do armazenamento. */
-/** Mantém os dois terminais dentro da grade. */
-export function fit(at: Point, turn: number, cols: number, rows: number): Point {
+/** Limites da bancada, em casas. Maior que a tela inicial, para sobrar espaço em volta. */
+export const AREA = { min: [-40, -24] as Point, max: [72, 44] as Point };
+
+/** Mantém os dois terminais dentro da bancada. */
+export function fit(at: Point, turn: number): Point {
   const [dx, dy] = DIRECTIONS[turn];
-  const clamp = (v: number, delta: number, max: number) => Math.min(max - Math.max(0, delta), Math.max(-Math.min(0, delta), v));
-  return [clamp(at[0], dx * LENGTH, cols), clamp(at[1], dy * LENGTH, rows)];
+  const clamp = (v: number, delta: number, axis: 0 | 1) => Math.min(AREA.max[axis] - Math.max(0, delta), Math.max(AREA.min[axis] - Math.min(0, delta), v));
+  return [clamp(at[0], dx * LENGTH, 0), clamp(at[1], dy * LENGTH, 1)];
 }
 
 export function parseBoard(text: string): Board {

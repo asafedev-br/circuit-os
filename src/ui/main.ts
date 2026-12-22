@@ -1,4 +1,4 @@
-import { fit, netlist, nextId, parseBoard, route, terminals, type Board, type Part, type Point } from "../engine/board.ts";
+import { AREA, fit, netlist, nextId, parseBoard, route, terminals, type Board, type Part, type Point } from "../engine/board.ts";
 import { analyze, type Report } from "../engine/diagnose.ts";
 import { EXAMPLES } from "../engine/examples.ts";
 import { suggestDuration, transient, type Sample } from "../engine/solve.ts";
@@ -26,6 +26,7 @@ let cursor: Point = [16, 10];
 let showCursor = false;
 let wireStart: Point | null = null;
 let drag: { index: number; offset: Point; moved: boolean; before: string } | null = null;
+let reframe = true;
 let report: Report = { findings: [], solution: null, alternating: false };
 const history: string[] = [];
 let lastTap = { index: -1, at: 0 };
@@ -67,7 +68,7 @@ function undo() {
 }
 
 const same = (a: Point, b: Point) => a[0] === b[0] && a[1] === b[1];
-const clamp = ([x, y]: Point): Point => [Math.min(COLS, Math.max(0, x)), Math.min(ROWS, Math.max(0, y))];
+const clamp = ([x, y]: Point): Point => [Math.min(AREA.max[0], Math.max(AREA.min[0], x)), Math.min(AREA.max[1], Math.max(AREA.min[1], y))];
 const unit = (kind: Kind) => INFO[kind].unit;
 const px = ([x, y]: Point) => `${x * CELL} ${y * CELL}`;
 
@@ -79,20 +80,26 @@ function voltageColor(v: number, max: number): string {
   return `color-mix(in oklab, var(--alto) ${Math.round((share - 0.5) * 200)}%, var(--meio))`;
 }
 
-/** Celular: aproxima o desenho em vez de encolher a grade inteira. */
+/**
+ * Centraliza e aproxima o desenho. Só quando o projeto é trocado ou a janela muda:
+ * reenquadrar a cada peça colocada faria a bancada pular debaixo do cursor.
+ */
 function frame() {
+  reframe = false;
   const points = [...board.parts.flatMap(terminals), ...board.wires.flatMap((w) => [w.from, w.to]), ...board.grounds];
-  if (!matchMedia("(max-width: 900px)").matches || points.length === 0) {
+  if (points.length === 0 || !boardEl.clientWidth) {
     boardEl.setAttribute("viewBox", `0 0 ${COLS * CELL} ${ROWS * CELL}`);
     return;
   }
-  const xs = points.map((p) => p[0]);
-  const ys = points.map((p) => p[1]);
-  const x = Math.min(...xs) - 2;
-  const y = Math.min(...ys) - 2;
-  const width = Math.max(14, Math.max(...xs) - x + 4);
-  const height = Math.max(12, Math.max(...ys) - y + 3);
-  boardEl.setAttribute("viewBox", `${x * CELL} ${y * CELL} ${width * CELL} ${height * CELL}`);
+  const xs = points.map((p) => p[0] * CELL);
+  const ys = points.map((p) => p[1] * CELL);
+  const margin = 48;
+  // Aproxima no máximo 1,8 vez, para um circuito pequeno não virar um cartaz.
+  const width = Math.max(Math.max(...xs) - Math.min(...xs) + margin * 2, boardEl.clientWidth / 1.8);
+  const height = Math.max(Math.max(...ys) - Math.min(...ys) + margin * 2, boardEl.clientHeight / 1.8);
+  const cx = (Math.max(...xs) + Math.min(...xs)) / 2;
+  const cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+  boardEl.setAttribute("viewBox", `${cx - width / 2} ${cy - height / 2} ${width} ${height}`);
 }
 
 /** Legenda de cores e, sobre cada peça com erro, o motivo em poucas palavras. */
@@ -107,7 +114,7 @@ function partMarkup(part: Part, extra = ""): string {
 }
 
 function drawBoard() {
-  if (!drag) frame();
+  if (reframe) frame();
   const net = netlist(board);
   const solution = report.solution;
   const max = solution ? Math.max(...Object.values(solution.nodes).map(Math.abs)) : 0;
@@ -134,8 +141,8 @@ function drawBoard() {
     const mid: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     out.push(`<g class="${classes}" data-part="${i}">`);
     out.push(`<path class="hit wide" d="M${px(a)}L${px(b)}"/>`);
-    if (flagged.get(part.id) === "erro") out.push(`<circle class="halo" cx="${mid[0] * CELL}" cy="${mid[1] * CELL}" r="34"/>`);
-    if (lit) out.push(`<circle class="glow" cx="${mid[0] * CELL}" cy="${mid[1] * CELL}" r="${12 + Math.min(14, reading.i * 700)}"/>`);
+    if (flagged.get(part.id) === "erro") out.push(`<circle class="halo" cx="${mid[0] * CELL}" cy="${mid[1] * CELL}" r="30"/>`);
+    if (lit && flagged.get(part.id) !== "erro") out.push(`<circle class="glow" cx="${mid[0] * CELL}" cy="${mid[1] * CELL}" r="${12 + Math.min(14, reading.i * 700)}"/>`);
     out.push(partMarkup(part, `class="symbol"`));
     if (reading && Math.abs(reading.i) > 1e-7) {
       // Pontos andando no sentido da corrente, mais rápidos quanto maior ela for.
@@ -166,7 +173,7 @@ function drawBoard() {
   });
 
   if (tool !== "select" && tool !== "wire" && tool !== "ground" && showCursor) {
-    out.push(partMarkup({ id: "", kind: tool, at: fit(cursor, turn, COLS, ROWS), turn, value: INFO[tool].value }, `class="ghost"`));
+    out.push(partMarkup({ id: "", kind: tool, at: fit(cursor, turn), turn, value: INFO[tool].value }, `class="ghost"`));
   }
   if (wireStart) {
     for (const w of route(wireStart, cursor)) out.push(`<path class="ghost" d="M${px(w.from)}L${px(w.to)}"/>`);
@@ -205,6 +212,8 @@ function drawPanel() {
     table.innerHTML = `<tbody><tr><td>Sem medições enquanto houver erro de montagem.</td></tr></tbody>`;
     return;
   }
+  const storing = board.parts.some((p) => p.kind === "C") && !report.alternating && Object.values(s.parts).every((r) => Math.abs(r.i) < 1e-6);
+  $("steady").textContent = storing ? "Depois de estabilizar, o capacitor está carregado e não passa mais corrente. A carga aparece no gráfico." : "";
   const rows = board.parts.map((p, i) => {
     const r = s.parts[p.id];
     return `<tr data-row="${i}"${selection?.type === "part" && selection.index === i ? ' class="selected"' : ""}><th scope="row">${p.id}</th><td>${formatValue(r.v, "V")}</td><td>${formatValue(r.i, "A")}</td><td>${formatValue(r.p, "W")}</td></tr>`;
@@ -293,7 +302,7 @@ function drawScope() {
     (source && source.id !== chosen.id
       ? `<polyline class="reference" points="${samples.map((s, i) => `${((i + 1) / samples.length) * 640},${y(current ? 0 : s.parts[source.id].v).toFixed(2)}`).join(" ")}"/>`
       : "") +
-    `<polyline class="trace" points="${points}"/><line id="needle" class="needle" y1="10" y2="140" x1="-9" x2="-9"/>`;
+    `<polyline class="trace" style="stroke:${current ? "var(--meio)" : "var(--alto)"}" points="${points}"/><line id="needle" class="needle" y1="10" y2="140" x1="-9" x2="-9"/>`;
   $("scale-y").replaceChildren(...[high, (high + low) / 2, low].map((v) => Object.assign(document.createElement("span"), { textContent: formatValue(v, symbol) })));
   $("scale-x").replaceChildren(...[0, 0.25, 0.5, 0.75, 1].map((s) => Object.assign(document.createElement("span"), { textContent: formatValue(s * duration, "s") })));
   const summary = `${quantity} em ${chosen.id}: final ${formatValue(values[values.length - 1], symbol)}, pico ${formatValue(Math.abs(high) > Math.abs(low) ? high : low, symbol)}`;
@@ -364,7 +373,7 @@ function rotate() {
     const mid: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     part.turn = (part.turn + 1) % 4;
     const [start, end] = terminals({ ...part, at: [0, 0] });
-    part.at = fit([mid[0] - (start[0] + end[0]) / 2, mid[1] - (start[1] + end[1]) / 2], part.turn, COLS, ROWS);
+    part.at = fit([mid[0] - (start[0] + end[0]) / 2, mid[1] - (start[1] + end[1]) / 2], part.turn);
   });
 }
 
@@ -388,7 +397,7 @@ function act() {
     if (!board.grounds.some((g) => same(g, cursor))) change(() => board.grounds.push(cursor));
   } else if (tool !== "select") {
     const kind = tool;
-    const at = fit(cursor, turn, COLS, ROWS);
+    const at = fit(cursor, turn);
     change(() => board.parts.push({ id: nextId(board, kind), kind, at, turn, value: INFO[kind].value, ...(kind === "AC" ? { freq: 60 } : {}) }));
   } else {
     const index = board.parts.findIndex((p) => terminals(p).some((t) => same(t, cursor)));
@@ -437,7 +446,7 @@ boardEl.addEventListener("pointermove", (event) => {
   cursor = point;
   showCursor = tool !== "select";
   if (drag) {
-    const at = fit([point[0] - drag.offset[0], point[1] - drag.offset[1]], board.parts[drag.index].turn, COLS, ROWS);
+    const at = fit([point[0] - drag.offset[0], point[1] - drag.offset[1]], board.parts[drag.index].turn);
     if (!same(at, board.parts[drag.index].at)) {
       board.parts[drag.index].at = at;
       drag.moved = true;
@@ -519,6 +528,7 @@ picker.onchange = () => {
   selection = null;
   duration = example.duration;
   $<HTMLInputElement>("duration").value = String(duration).replace(".", ",");
+  reframe = true;
   change(() => (board = structuredClone(example.board)));
 };
 
@@ -549,6 +559,7 @@ function download(name: string, type: string, content: string) {
 $("undo").onclick = undo;
 $("clear").onclick = () => {
   selection = null;
+  reframe = true;
   change(() => (board = { parts: [], wires: [], grounds: [] }));
 };
 $("save").onclick = () => download("circuito.json", "application/json", JSON.stringify(board, null, 2));
@@ -570,6 +581,7 @@ $<HTMLInputElement>("file").onchange = async (event) => {
   try {
     const next = parseBoard(await file.text());
     selection = null;
+    reframe = true;
     change(() => (board = next));
   } catch (error) {
     $("hint").textContent = `Não abri ${file.name}: ${(error as Error).message}.`;
@@ -594,4 +606,11 @@ $("export").onclick = () => {
 };
 
 setTool("select");
-matchMedia("(max-width: 900px)").addEventListener("change", update);
+// O enquadramento depende do tamanho da bancada, que muda com a janela e quando o gráfico aparece.
+let size = "";
+new ResizeObserver(() => {
+  const next = `${boardEl.clientWidth}x${boardEl.clientHeight}`;
+  if (next === size || drag) return;
+  size = next;
+  frame();
+}).observe(boardEl);

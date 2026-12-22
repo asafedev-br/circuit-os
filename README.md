@@ -57,7 +57,7 @@ Os testes comparam o simulador com as contas feitas à mão e com as exponenciai
 - Com fonte senoidal, as medições vêm do sexto período simulado; circuitos muito lentos podem não ter assentado.
 - A chave fechada vale 1 miliohm.
 - A resposta no tempo parte de capacitores descarregados e indutores sem corrente.
-- A grade é fixa em 32 por 20.
+- A bancada tem tamanho fixo (112 por 68 casas) e ainda não tem arrastar o fundo nem zoom manual.
 
 ## Próximas etapas
 

@@ -70,9 +70,9 @@ describe("chave, senoide e arquivos hostis", () => {
     expect(() => parseBoard(JSON.stringify(twice))).toThrow();
   });
   it("mantém a peça dentro da grade", () => {
-    expect(fit([31, 5], 0, 32, 20)).toEqual([28, 5]);
-    expect(fit([1, 1], 2, 32, 20)).toEqual([4, 1]);
-    expect(fit([5, 19], 3, 32, 20)).toEqual([5, 19]);
+    expect(fit([71, 5], 0)).toEqual([68, 5]);
+    expect(fit([-40, 1], 2)).toEqual([-36, 1]);
+    expect(fit([5, 19], 3)).toEqual([5, 19]);
   });
   it("chave aberta corta a corrente e fechada deixa passar", () => {
     const { board } = EXAMPLES.chave;
