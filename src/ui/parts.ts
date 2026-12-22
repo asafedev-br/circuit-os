@@ -121,7 +121,8 @@ function moduleSource(mid: number, cy: number, dir: number, kind: "V" | "I" | "A
   return shadow(mid - 24, cy - 12, 48, 24, 4) +
     box(mid - 24, cy - 12, 48, 24, 4, "#171a21", ' stroke="#8ea6cf"') +
     dot(mid, cy, 9, "#2b313d", ' stroke="#c9d0da"') + inner +
-    line(`M${mid - dir * 18 - 3} ${cy}h6M${mid - dir * 18} ${cy - 3}v6M${mid + dir * 18 - 3} ${cy}h6`, "#c9d0da", 1.5);
+    // Em alternada não há polo fixo: os dois bornes levam o til.
+    line(kind === "AC" ? [-18, 18].map((dx) => `M${mid + dx - 4} ${cy + 1}c1.5-4 2.5-4 4-1s2.5 3 4-1`).join("") : `M${mid - dir * 18 - 3} ${cy}h6M${mid - dir * 18} ${cy - 3}v6M${mid + dir * 18 - 3} ${cy}h6`, "#c9d0da", 1.5);
 }
 
 export function drawPart(part: Placed, xa: number, xb: number, cy: number, solution: Solution | null, selected: string | null, level?: string): string {
@@ -165,7 +166,7 @@ export function drawPart(part: Placed, xa: number, xb: number, cy: number, solut
 }
 
 /** Borne de parafuso da fonte principal, soldado na beirada da placa, centrado em `mid`. */
-export function terminalBlock(mid: number, reading: string, id: string): string {
+export function terminalBlock(mid: number, reading: string, id: string, alternating: boolean): string {
   const screw = (cy: number) =>
     dot(72, cy, 9, "#05070a") + dot(72, cy, 7, "#c9d0da") + line(`M68 ${cy + 3.5}L76 ${cy - 3.5}`, "#454d59", 2.5) + line(`M67 ${cy - 2}A5.4 5.4 0 0 1 70 ${cy - 5}`, "#fff", 1.4);
   return `<rect class="court" x="14" y="${mid - 50}" width="76" height="100" rx="6"/>` +
@@ -174,6 +175,6 @@ export function terminalBlock(mid: number, reading: string, id: string): string 
     box(78, mid - 38, 6, 16, 1, "#05070a") + box(78, mid + 22, 6, 16, 1, "#05070a") +
     line(`M25 ${mid - 40}H79`, "#fff", 1.5, ' opacity=".3"') +
     screw(mid - 30) + screw(mid + 30) +
-    `<text x="46" y="${mid - 25}" class="mark">+</text><text x="46" y="${mid + 35}" class="mark">−</text>` +
+    `<text x="46" y="${mid - 25}" class="mark">${alternating ? "~" : "+"}</text><text x="46" y="${mid + 35}" class="mark">${alternating ? "~" : "−"}</text>` +
     `<text x="52" y="${mid - 1}" class="label flat">${reading}</text><text x="52" y="${mid + 14}" class="supply small">${id}</text>`;
 }

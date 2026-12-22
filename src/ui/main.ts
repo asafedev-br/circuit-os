@@ -6,7 +6,6 @@ import { BAND, bands, layout } from "../engine/protoboard.ts";
 import { suggestDuration, transient, type Sample } from "../engine/solve.ts";
 import type { Kind } from "../engine/types.ts";
 import { formatValue, parseValue } from "../engine/units.ts";
-import { decoration } from "./deco.ts";
 import { drawProtoboard, tone } from "./protoview.ts";
 import { INFO, SYMBOL, lever, symbol } from "./symbols.ts";
 
@@ -169,7 +168,6 @@ function setView(next: typeof view) {
   $("proto-scroll").hidden = view !== "proto";
   for (const button of document.querySelectorAll<HTMLElement>("[data-view]")) button.setAttribute("aria-pressed", String(button.dataset.view === view));
   reframe = view === "schema";
-  $("tools").classList.toggle("dim", view === "proto");
   update();
   sizeProto();
 }
@@ -574,14 +572,16 @@ function drawScope() {
     return;
   }
   const values = samples.map((s) => (current ? s.parts[chosen.id].i : s.parts[chosen.id].v));
-  const low = Math.min(0, ...values);
-  const high = Math.max(0, ...values);
+  const compared = !current && source && source.id !== chosen.id ? source : null;
+  // Em alternada a escala é simétrica, com o zero no meio, e a fonte tracejada também cabe nela.
+  const reach = source ? Math.max(...values.map(Math.abs), ...(compared ? samples.map((s) => Math.abs(s.parts[compared.id].v)) : [])) : 0;
+  const low = source ? -reach : Math.min(0, ...values);
+  const high = source ? reach : Math.max(0, ...values);
   const span = high - low || 1;
   const y = (v: number) => 130 - ((v - low) / span) * 110;
   const points = [`0,${y(0)}`, ...values.map((v, i) => `${((i + 1) / values.length) * 640},${y(v).toFixed(2)}`)].join(" ");
   const quantity = current ? "corrente" : "tensão";
   const symbol = current ? "A" : "V";
-  const compared = !current && source && source.id !== chosen.id ? source : null;
   $("axis-y").textContent = `${current ? "Corrente" : "Tensão"} em ${chosen.id} ao longo do tempo`;
   $("key").hidden = !compared;
   $("key-main").textContent = `cheio: ${chosen.id}`;
@@ -596,7 +596,10 @@ function drawScope() {
     `<polyline class="trace" points="${points}"/><line id="needle" class="needle" y1="10" y2="140" x1="-9" x2="-9"/>`;
   $("scale-y").replaceChildren(...[high, (high + low) / 2, low].map((v) => Object.assign(document.createElement("span"), { textContent: formatValue(v, symbol) })));
   $("scale-x").replaceChildren(...[0, 0.25, 0.5, 0.75, 1].map((s) => Object.assign(document.createElement("span"), { textContent: formatValue(s * duration, "s") })));
-  const summary = `${quantity} em ${chosen.id}: final ${formatValue(values[values.length - 1], symbol)}, pico ${formatValue(Math.abs(high) > Math.abs(low) ? high : low, symbol)}`;
+  // Em alternada o último instante não diz nada: só o pico interessa.
+  const peak = values.reduce((max, v) => (Math.abs(v) > Math.abs(max) ? v : max), 0);
+  const final = source ? "" : `final ${formatValue(values[values.length - 1], symbol)}, `;
+  const summary = `${quantity} em ${chosen.id}: ${final}pico ${formatValue(source ? Math.abs(peak) : peak, symbol)}`;
   $("probe").textContent = summary[0].toUpperCase() + summary.slice(1);
   $("graph").onpointermove = (event: PointerEvent) => {
     const rect = $("graph").getBoundingClientRect();
@@ -998,7 +1001,6 @@ $("export").onclick = () => {
   download("circuito.svg", "image/svg+xml", copy.outerHTML);
 };
 
-$("deco").innerHTML = decoration();
 for (const button of document.querySelectorAll<HTMLElement>("[data-screen]")) {
   button.onclick = () => {
     screen = button.dataset.screen as typeof screen;
