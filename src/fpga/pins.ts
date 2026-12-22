@@ -2,7 +2,8 @@
 export type Part =
   | { kind: "sw" | "btn" | "led" | "dp"; i: number; name: string }
   | { kind: "seg"; i: number; seg: number; name: string }
-  | { kind: "clk"; i: number; name: string };
+  | { kind: "clk"; i: number; name: string }
+  | { kind: "lcd"; i: number; name: string };
 
 export const SW_PINS = ["J6", "H5", "H6", "G4", "G5", "J7", "H7", "E3", "E4", "D2"];
 export const BUTTON_PINS = ["H2", "G3", "F1"];
@@ -16,6 +17,9 @@ export const HEX_PINS = [
 ].map((s) => s.split(" "));
 export const DP_PINS = ["D13", "B15", "A18", "G16"];
 export const CLOCK_PIN = "G21";
+/** Módulo LCD (tabela 4.7 do manual): índices 0 a 7 são os dados; depois RS, RW, EN e a luz de fundo. */
+export const LCD_PINS = ["D22", "D21", "C22", "C21", "B22", "B21", "D20", "C20", "F22", "E22", "E21", "F21"];
+export const LCD_NAMES = ["LCD_DATA0", "LCD_DATA1", "LCD_DATA2", "LCD_DATA3", "LCD_DATA4", "LCD_DATA5", "LCD_DATA6", "LCD_DATA7", "LCD_RS", "LCD_RW", "LCD_EN", "LCD_BLON"];
 
 export const PINS: Record<string, Part> = {};
 SW_PINS.forEach((p, i) => (PINS[p] = { kind: "sw", i, name: `SW${i}` }));
@@ -25,6 +29,7 @@ HEX_PINS.forEach((list, i) =>
   list.forEach((p, seg) => (PINS[p] = { kind: "seg", i, seg, name: `HEX${i}[${seg}] segmento ${"abcdefg"[seg]}` })),
 );
 DP_PINS.forEach((p, i) => (PINS[p] = { kind: "dp", i, name: `HEX${i} ponto` }));
+LCD_PINS.forEach((p, i) => (PINS[p] = { kind: "lcd", i, name: LCD_NAMES[i] }));
 PINS[CLOCK_PIN] = { kind: "clk", i: 0, name: "CLOCK_50" };
 
 export const isInput = (p: Part): boolean => p.kind === "sw" || p.kind === "btn" || p.kind === "clk";

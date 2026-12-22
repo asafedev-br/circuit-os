@@ -117,4 +117,53 @@ begin
 end logica;
 `,
   },
+  {
+    id: "lcd",
+    name: "Mensagem no LCD",
+    hint: "Ligue o clock: o texto aparece no LCD. Troque os códigos ASCII para escrever o seu.",
+    code: `${head(
+      `    clk    : in  std_logic;
+    dados  : out std_logic_vector(7 downto 0);
+    rs, rw : out std_logic;
+    en     : out std_logic`,
+      `  attribute chip_pin of clk : signal is "G21";
+  attribute chip_pin of dados : signal is "C20,D20,B21,B22,C21,C22,D21,D22";
+  attribute chip_pin of rs : signal is "F22";
+  attribute chip_pin of rw : signal is "E22";
+  attribute chip_pin of en : signal is "E21";`,
+    )}
+architecture logica of aula is
+  type lista is array (0 to 38) of std_logic_vector(7 downto 0);
+  -- 6 comandos de partida, 16 letras, pula para a linha 2 e mais 16 letras
+  constant texto : lista := (
+    x"38", x"38", x"38", x"0C", x"06", x"80", x"20", x"20",
+    x"20", x"43", x"49", x"52", x"43", x"55", x"49", x"54",
+    x"20", x"4F", x"53", x"20", x"20", x"20", x"C0", x"20",
+    x"20", x"4F", x"4C", x"41", x"20", x"44", x"41", x"20",
+    x"44", x"45", x"30", x"21", x"20", x"20", x"20");
+  signal conta : unsigned(13 downto 0) := (others => '0');
+  signal passo : integer range 0 to 38 := 0;
+begin
+  process (clk)
+  begin
+    if rising_edge(clk) then
+      conta <= conta + 1;
+      if conta = 16383 then
+        if passo = 38 then
+          passo <= 0;
+        else
+          passo <= passo + 1;
+        end if;
+      end if;
+    end if;
+  end process;
+
+  dados <= texto(passo);
+  rs <= '1' when (passo >= 6 and passo <= 21) or passo >= 23 else '0';
+  rw <= '0';
+  -- EN desce antes de os dados mudarem, como o LCD real exige
+  en <= '1' when conta(13 downto 12) = "10" else '0';
+end logica;
+`,
+  },
 ];

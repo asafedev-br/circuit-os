@@ -4,7 +4,7 @@ import { download } from "../download.ts";
 import { EXAMPLES } from "./examples.ts";
 import { colorize, escape } from "./highlight.ts";
 import { codeFromHash, hashFromCode } from "./link.ts";
-import { BUTTON_PINS, CLOCK_PIN, DP_PINS, HEX_PINS, LED_PINS, SW_PINS } from "./pins.ts";
+import { BUTTON_PINS, CLOCK_PIN, DP_PINS, HEX_PINS, LCD_NAMES, LCD_PINS, LED_PINS, SW_PINS } from "./pins.ts";
 import { setPin } from "./planner.ts";
 import { readDesign } from "./wiring.ts";
 
@@ -21,6 +21,9 @@ let failure: CompileError | null = null;
 let shown = "";
 /** Chave SW11. Em PROG, gravar vai para a flash e a placa só muda ao voltar para RUN. */
 let prog = false;
+let power = true;
+/** O que está na flash: é o que a placa carrega quando liga. */
+let memory: string | null = null;
 let flashed: { code: string; board: Board } | null = null;
 
 
@@ -44,7 +47,7 @@ function drawState(): void {
   const state = $("#state");
   const dirty = source.value !== shown;
   state.className = dirty ? "dirty" : failure ? "bad" : "";
-  state.textContent = dirty ? "alterado, falta gravar" : failure ? "não gravou" : flashed !== null ? "gravado na flash" : "gravado na placa";
+  state.textContent = !power ? "placa desligada" : !board && !failure && flashed === null ? "sem programa" : dirty ? "alterado, falta gravar" : failure ? "não gravou" : flashed !== null ? "gravado na flash" : "gravado na placa";
 }
 
 function drawReport(): void {
@@ -61,15 +64,25 @@ function drawReport(): void {
     for (const m of current.log()) items.push(`<p class="ok">report: ${escape(m)}</p>`);
   }
   if (flashed !== null && !failure) items.unshift('<p class="aviso"><strong>Flash</strong>O código foi para a memória flash. Volte a chave SW11 para RUN e a placa reinicia com ele.</p>');
+  if (!power) items.splice(0, items.length, '<p class="aviso"><strong>Desligada</strong>Aperte o botão vermelho POWER para ligar a placa.</p>');
+  else if (!board && !failure && flashed === null) items.push('<p class="aviso"><strong>Sem programa</strong>O que é gravado em RUN some ao desligar. Grave de novo, ou grave em PROG para ficar na flash.</p>');
   $("#report").innerHTML = items.join("");
 }
 
 /** Compila o texto do editor e, se der certo, troca o que está na placa. */
 function load(): void {
+  if (!power) {
+    drawCode();
+    save();
+    return drawReport();
+  }
   shown = source.value;
   try {
     const next = new Board(source.value, inputs);
-    if (prog) flashed = { code: source.value, board: next };
+    if (prog) {
+      flashed = { code: source.value, board: next };
+      memory = source.value;
+    }
     else board = next;
     failure = null;
   } catch (e) {
@@ -97,6 +110,31 @@ function toggleMode(): void {
     failure = null;
     previous = "";
     guard((b) => b.set(inputs));
+  }
+  drawCode();
+  drawReport();
+  refresh();
+}
+
+function togglePower(): void {
+  power = !power;
+  const button = $("#power");
+  button.setAttribute("aria-pressed", String(power));
+  button.textContent = power ? "Power: ligada" : "Power: desligada";
+  view?.energia(power);
+  setRunning(false);
+  board = null;
+  flashed = null;
+  failure = null;
+  previous = "";
+  shown = source.value;
+  if (power && memory !== null) {
+    shown = memory;
+    try {
+      board = new Board(memory, inputs);
+    } catch (e) {
+      failure = toError(e);
+    }
   }
   drawCode();
   drawReport();
@@ -131,6 +169,8 @@ function drawOutputs(out: Outputs): void {
   $("#hex").setAttribute("aria-label", `HEX3 a HEX0: ${[3, 2, 1, 0].map((d) => (glyph(out.seg[d]) === " " ? "apagado" : glyph(out.seg[d]))).join(", ")}`);
   const leds = [9, 8, 7, 6, 5, 4, 3, 2, 1, 0];
   $("#leds").innerHTML = leds.map((i) => `<i class="${out.led[i] ? "on" : ""}" title="LEDG${i}"></i>`).join("");
+  $("#lcd").hidden = !out.lcd;
+  $("#lcd").textContent = out.lcd?.join("\n") ?? "";
   const lit = leds.filter((i) => out.led[i]);
   $("#leds").setAttribute("aria-label", lit.length ? `Acesos: ${lit.join(", ")}` : "Todos apagados");
 }
@@ -400,6 +440,7 @@ const PIN_GROUPS: [string, [string, string][]][] = [
   ["LEDs", LED_PINS.map((p, i) => [p, `LEDG${i}`])],
   ...HEX_PINS.map((list, d): [string, [string, string][]] => [`HEX${d}`, [...list.map((p, s): [string, string] => [p, `segmento ${"abcdefg"[s]}`]), [DP_PINS[d], "ponto"]]]),
   ["Clock", [[CLOCK_PIN, "CLOCK_50"]]],
+  ["LCD", LCD_PINS.map((p, i): [string, string] => [p, LCD_NAMES[i]])],
 ];
 
 function pinOptions(current: string): string {
@@ -441,6 +482,7 @@ function showPlanner(on: boolean): void {
 $("#tab-code").addEventListener("click", () => showPlanner(false));
 $("#tab-pins").addEventListener("click", () => showPlanner(true));
 $("#mode").addEventListener("click", toggleMode);
+$("#power").addEventListener("click", togglePower);
 
 /* ---------- placa 3D ---------- */
 
@@ -464,8 +506,9 @@ open(initialCode());
 import("./board3d/index.ts")
   .then(({ Board3D }) => {
     holder.textContent = "";
-    view = new Board3D(holder, { chave: toggle, botao: press, modo: toggleMode });
+    view = new Board3D(holder, { chave: toggle, botao: press, modo: toggleMode, energia: togglePower });
     view.modo(prog);
+    if (!power) view.energia(false);
     previous = "";
     refresh();
     hint("Botão esquerdo mexe nas peças, direito gira a placa, rolagem aproxima. Teclado: 0 a 9, A, S, D.");

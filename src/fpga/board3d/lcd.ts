@@ -7,6 +7,15 @@ import type { Montagem } from "./montagem.ts";
 export class Lcd {
   private textura?: THREE.CanvasTexture;
   private linhas?: [string, string];
+  private tela?: THREE.MeshStandardMaterial;
+
+  /** Sem energia a tela fica preta. */
+  energia(ligada: boolean) {
+    if (!this.tela) return;
+    this.tela.emissiveIntensity = ligada ? 0.75 : 0;
+    this.tela.color.setScalar(ligada ? 1 : 0.12);
+    this.pede();
+  }
 
   constructor(private m: Montagem, private pede: () => void) {}
 
@@ -27,6 +36,7 @@ export class Lcd {
       [-1, 1].forEach(sd => this.m.caixa(7.3 * e, 0.06, 0.18, 0x24262b, cx, Y + 0.86, cz + sd * 1.01, false)); // frisos da moldura
       this.m.caixa(6.3 * e, 0.05, 1.75 * e, 0x050506, cx, Y + 0.86, cz, false);
       const tela = new THREE.Mesh(new THREE.PlaneGeometry(6.0 * e, 1.55 * e), new THREE.MeshStandardMaterial({ map: this.textura, emissive: 0xffffff, emissiveMap: this.textura, emissiveIntensity: 0.75, roughness: 0.2, toneMapped: false }));
+      this.tela = tela.material;
       tela.rotation.x = -Math.PI / 2; tela.position.set(cx, Y + 0.89, cz); this.m.cena.add(tela);
       // pinos do LCD
       const g = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.1, 0.06), mat(0xd4af37, { metalness: 0.9 }), 16); const m4 = new THREE.Matrix4();

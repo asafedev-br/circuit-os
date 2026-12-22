@@ -1,10 +1,11 @@
 /** A placa ligada: o VHDL compilado, as chaves, os botões, o clock e as saídas. */
 import { run, VErr, type Session } from "./engine/motor.js";
+import { Hd44780 } from "./hd44780.ts";
 import { checkDesign, readDesign, type Design, type Note } from "./wiring.ts";
 
 export interface Inputs { sw: boolean[]; btn: boolean[] }
 /** true = aceso, false = apagado, null = sem ligação ou valor indefinido. */
-export interface Outputs { seg: (boolean | null)[][]; dp: (boolean | null)[]; led: (boolean | null)[] }
+export interface Outputs { seg: (boolean | null)[][]; dp: (boolean | null)[]; led: (boolean | null)[]; lcd: [string, string] | null }
 export interface CompileError { message: string; line: number | null }
 
 export const emptyInputs = (): Inputs => ({ sw: Array(10).fill(false), btn: Array(3).fill(false) });
@@ -12,6 +13,7 @@ export const emptyOutputs = (): Outputs => ({
   seg: Array.from({ length: 4 }, () => Array(7).fill(null)),
   dp: Array(4).fill(null),
   led: Array(10).fill(null),
+  lcd: null,
 });
 
 export function toError(e: unknown): CompileError {
@@ -24,6 +26,9 @@ export class Board {
   readonly notes: Note[];
   readonly hasClock: boolean;
   cycles = 0;
+  private lcd: Hd44780 | null = null;
+  /** O que está no barramento do LCD enquanto EN está alto. */
+  private latch: { rs: boolean; byte: number } | null = null;
   private session: Session;
   private clocks: string[];
 
@@ -41,6 +46,31 @@ export class Board {
     const initial = this.inputBits(inputs);
     for (const c of this.clocks) initial[c] = "0";
     this.session = run([{ name: "aula.vhd", src }], { session: true, top: design.entity.toLowerCase(), inputs: initial });
+    if (design.ports.some((p) => p.mode !== "in" && p.bits.some((b) => b.part?.kind === "lcd"))) this.lcd = new Hd44780();
+    this.watchLcd();
+  }
+
+  /** Nível de cada fio do LCD ligado no código. */
+  private lcdWires(): (boolean | undefined)[] {
+    const wires: (boolean | undefined)[] = [];
+    for (const p of this.design.ports) {
+      if (p.mode === "in" || !p.bits.some((b) => b.part?.kind === "lcd")) continue;
+      const value = this.session.read(p.name) ?? "";
+      p.bits.forEach(({ part }, k) => part?.kind === "lcd" && (wires[part.i] = value[k] === "1" || value[k] === "H"));
+    }
+    return wires;
+  }
+
+  /** O LCD real copia o barramento quando EN desce. */
+  private watchLcd(): void {
+    if (!this.lcd) return;
+    const wires = this.lcdWires();
+    const [rs, rw, enable] = [wires[8], wires[9], wires[10]];
+    if (enable && !rw) this.latch = { rs: !!rs, byte: wires.slice(0, 8).reduce((byte, bit, i) => byte | (bit ? 1 << i : 0), 0) };
+    else if (!enable && this.latch) {
+      this.lcd.write(this.latch.rs, this.latch.byte);
+      this.latch = null;
+    }
   }
 
   private inputBits(inputs: Inputs): Record<string, string> {
@@ -60,16 +90,23 @@ export class Board {
 
   set(inputs: Inputs): void {
     this.session.poke(this.inputBits(inputs));
+    this.watchLcd();
   }
 
   tick(cycles: number): void {
     if (!this.hasClock) return;
-    this.session.clock(this.clocks, cycles);
+    // Com LCD, olha o barramento a cada 16 ciclos: o pulso de EN de um LCD real dura no mínimo 23.
+    const step = this.lcd ? 16 : cycles;
+    for (let left = cycles; left > 0; left -= step) {
+      this.session.clock(this.clocks, Math.min(step, left));
+      this.watchLcd();
+    }
     this.cycles += cycles;
   }
 
   outputs(): Outputs {
     const out = emptyOutputs();
+    out.lcd = this.lcd?.lines() ?? null;
     for (const p of this.design.ports) {
       if (p.mode === "in") continue;
       const value = this.session.read(p.name) ?? "";

@@ -19,6 +19,9 @@ import { VISTAS, type View } from "./vistas.ts";
 
 export type { View };
 
+/** O que o LCD mostra quando o código não usa os pinos dele. */
+const SEM_LCD: [string, string] = ['   CIRCUIT OS   ', '  DE0 EM VHDL'];
+
 interface Voo { de: THREE.Vector3; para: THREE.Vector3; ad: THREE.Vector3; ap: THREE.Vector3; t: number }
 
 export class Board3D {
@@ -28,7 +31,7 @@ export class Board3D {
   private rot: CSS2DRenderer;
   private ctl: OrbitControls;
   private lcd: Lcd;
-  private alavancaModo!: THREE.Mesh;
+  private pecas!: ReturnType<typeof conectores> & { alavanca: THREE.Mesh };
   private moveis: Moveis;
   private voo: Voo | null = null;
   private quadroPedido = 0;
@@ -105,13 +108,14 @@ export class Board3D {
     const smd = gerarSMD();
     parafusos(m);
     criarPcb(m.cena, smd, () => { this.pede(); this.lcd.repintar(); });
-    this.alavancaModo = componentes(m, smd);
-    conectores(m);
+    const alavanca = componentes(m, smd);
+    this.pecas = { alavanca, ...conectores(m) };
     const { segs, pontos } = displays(m);
     const leds = criarLeds(m);
     const { chaves, botoes } = chavesEBotoes(m);
     m.montarPernas();
-    this.lcd.escrever('   CIRCUIT OS   ', '  DE0 EM VHDL');
+    this.lcd.escrever(...SEM_LCD);
+    this.pecas.botao.position.y -= 0.1; // a placa começa ligada
     return { chaves, botoes, segs, pontos, leds };
   }
 
@@ -137,8 +141,16 @@ export class Board3D {
       pontos[d].alvo = saidas.dp[d] ? 1 : 0;
     }
     leds.forEach((l, i) => l.alvo = saidas.led[i] ? 1 : 0);
+    this.lcd.escrever(...(saidas.lcd ?? SEM_LCD));
     this.pede();
   }
-  modo(prog: boolean) { this.alavancaModo.position.z = prog ? 2.7 : 3.3; this.r.shadowMap.needsUpdate = true; this.pede(); }
+  modo(prog: boolean) { this.pecas.alavanca.position.z = prog ? 2.7 : 3.3; this.r.shadowMap.needsUpdate = true; this.pede(); }
+  energia(ligada: boolean) {
+    const { botao, luzes: acesas } = this.pecas;
+    botao.position.y += (ligada ? -0.1 : 0.1); // ligado fica afundado
+    acesas.forEach(l => l.visible = ligada);
+    this.lcd.energia(ligada);
+    this.r.shadowMap.needsUpdate = true; this.pede();
+  }
   nomes(v: boolean) { this.el.classList.toggle('com-nomes', v); this.pede(); }
 }

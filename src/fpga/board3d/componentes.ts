@@ -66,7 +66,10 @@ export function conectores(m: Montagem) {
   m.caixa(1.1, 1.0, 1.3, metal, 1.7, Y + 0.5, -5.55);
   m.caixa(0.9, 0.9, 1.4, 0x111214, -4.4, Y + 0.45, -5.5);
   m.caixa(0.9, 0.55, 0.9, 0x2b2d31, -6.2, Y + 0.275, -5.5);
-  m.cil(0.36, 0.36, 0.5, mat(0xd2232a, { roughness: 0.35 }), -6.2, Y + 0.8, -5.5);
-  m.caixa(0.22, 0.1, 0.22, mat(0x7fd0ff, { emissive: 0x2a9dff, emissiveIntensity: 3 }), -5.3, Y + 0.05, -5.2, false);
+  const botao = m.cil(0.36, 0.36, 0.5, mat(0xd2232a, { roughness: 0.35 }), -6.2, Y + 0.8, -5.5);
+  const power = { tipo: 'power' as const, pino: '', nome: 'POWER: liga e desliga a placa' };
+  m.alvo(botao, power);
+  const luz = m.caixa(0.22, 0.1, 0.22, mat(0x7fd0ff, { emissive: 0x2a9dff, emissiveIntensity: 3 }), -5.3, Y + 0.05, -5.2, false);
   const glow = m.glowSprite(0x4ab8ff, 1.1); glow.position.set(-5.3, Y + 0.14, -5.2); glow.material.opacity = 0.85; m.cena.add(glow);
+  return { botao, luzes: [luz, glow] as THREE.Object3D[] };
 }

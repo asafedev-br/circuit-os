@@ -46,6 +46,7 @@
       <div class="leds">
         <h2 class="cap">LEDG 9 a 0</h2>
         <p id="leds" role="img"></p>
+        <pre id="lcd" aria-label="Texto no LCD" hidden></pre>
       </div>
       <div class="clock">
         <h2 class="cap">Clock de 50 MHz</h2>
@@ -60,6 +61,7 @@
         </div>
         <p id="clock-state"></p>
       </div>
+      <button type="button" id="power" aria-pressed="true" title="Botão vermelho da placa">Power: ligada</button>
       <button type="button" id="mode" aria-pressed="false" title="Chave SW11 da placa">SW11: RUN</button>
       <label class="bounce"><input type="checkbox" id="bounce"> Simular repique nos contatos</label>
     </section>
