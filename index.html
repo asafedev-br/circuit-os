@@ -26,14 +26,21 @@
     <nav id="tools" aria-label="Ferramentas"></nav>
     <section class="bench" aria-label="Bancada">
       <svg id="board" viewBox="0 0 640 400" tabindex="0" role="application" aria-label="Esquema do circuito. Setas movem o cursor, Enter usa a ferramenta, Delete apaga."></svg>
-      <p id="hint" aria-live="polite"></p>
+      <div class="under">
+        <p id="hint" aria-live="polite"></p>
+        <div id="legend" hidden><span>0 V</span><i></i><span id="legend-max"></span></div>
+      </div>
       <div id="scope" hidden>
         <div class="scope-head">
           <h2>Resposta no tempo</h2>
           <label>Duração <input id="duration" size="6" inputmode="decimal"> s</label>
           <button id="fit" type="button">Ajustar ao circuito</button>
         </div>
-        <svg id="graph" viewBox="0 0 640 150" preserveAspectRatio="none" role="img" aria-label="Gráfico da resposta no tempo"></svg>
+        <div class="plot">
+          <div id="scale-y"></div>
+          <svg id="graph" viewBox="0 0 640 150" preserveAspectRatio="none" role="img" aria-label="Gráfico da resposta no tempo"></svg>
+          <div id="scale-x"></div>
+        </div>
         <p id="probe"></p>
       </div>
     </section>

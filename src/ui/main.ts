@@ -71,10 +71,34 @@ const clamp = ([x, y]: Point): Point => [Math.min(COLS, Math.max(0, x)), Math.mi
 const unit = (kind: Kind) => INFO[kind].unit;
 const px = ([x, y]: Point) => `${x * CELL} ${y * CELL}`;
 
-/** Azul para tensão positiva, vermelho para negativa, cinza escuro perto de zero. */
+/** Do neutro (0 V) ao violeta e ao laranja (máximo); ciano para tensão negativa. */
 function voltageColor(v: number, max: number): string {
-  const share = Math.round(Math.min(1, Math.abs(v) / (max || 1)) * 100);
-  return `color-mix(in oklab, ${v >= 0 ? "var(--cobalto)" : "var(--negativo)"} ${share}%, var(--tinta))`;
+  const share = Math.min(1, Math.abs(v) / (max || 1));
+  if (v < 0) return `color-mix(in oklab, var(--negativo) ${Math.round(share * 100)}%, var(--zero))`;
+  if (share <= 0.5) return `color-mix(in oklab, var(--meio) ${Math.round(share * 200)}%, var(--zero))`;
+  return `color-mix(in oklab, var(--alto) ${Math.round((share - 0.5) * 200)}%, var(--meio))`;
+}
+
+/** Celular: aproxima o desenho em vez de encolher a grade inteira. */
+function frame() {
+  const points = [...board.parts.flatMap(terminals), ...board.wires.flatMap((w) => [w.from, w.to]), ...board.grounds];
+  if (!matchMedia("(max-width: 900px)").matches || points.length === 0) {
+    boardEl.setAttribute("viewBox", `0 0 ${COLS * CELL} ${ROWS * CELL}`);
+    return;
+  }
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  const x = Math.min(...xs) - 2;
+  const y = Math.min(...ys) - 2;
+  const width = Math.max(14, Math.max(...xs) - x + 4);
+  const height = Math.max(12, Math.max(...ys) - y + 3);
+  boardEl.setAttribute("viewBox", `${x * CELL} ${y * CELL} ${width * CELL} ${height * CELL}`);
+}
+
+/** Legenda de cores e, sobre cada peça com erro, o motivo em poucas palavras. */
+function legend(max: number) {
+  $("legend").hidden = max === 0;
+  $("legend-max").textContent = formatValue(max, "V");
 }
 
 function partMarkup(part: Part, extra = ""): string {
@@ -83,6 +107,7 @@ function partMarkup(part: Part, extra = ""): string {
 }
 
 function drawBoard() {
+  if (!drag) frame();
   const net = netlist(board);
   const solution = report.solution;
   const max = solution ? Math.max(...Object.values(solution.nodes).map(Math.abs)) : 0;
@@ -91,7 +116,7 @@ function drawBoard() {
   for (const f of report.findings) for (const id of f.ids) if (flagged.get(id) !== "erro") flagged.set(id, f.level);
   const out: string[] = [
     `<defs><pattern id="grid" width="${CELL}" height="${CELL}" patternUnits="userSpaceOnUse"><path d="M${CELL} 0H0V${CELL}" class="grid"/></pattern></defs>`,
-    `<rect width="${COLS * CELL}" height="${ROWS * CELL}" fill="url(#grid)"/>`,
+    `<rect x="-2000" y="-2000" width="5000" height="5000" fill="url(#grid)"/>`,
   ];
 
   board.wires.forEach((w, i) => {
@@ -109,6 +134,7 @@ function drawBoard() {
     const mid: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     out.push(`<g class="${classes}" data-part="${i}">`);
     out.push(`<path class="hit wide" d="M${px(a)}L${px(b)}"/>`);
+    if (flagged.get(part.id) === "erro") out.push(`<circle class="halo" cx="${mid[0] * CELL}" cy="${mid[1] * CELL}" r="34"/>`);
     if (lit) out.push(`<circle class="glow" cx="${mid[0] * CELL}" cy="${mid[1] * CELL}" r="${12 + Math.min(14, reading.i * 700)}"/>`);
     out.push(partMarkup(part, `class="symbol"`));
     if (reading && Math.abs(reading.i) > 1e-7) {
@@ -148,6 +174,7 @@ function drawBoard() {
   }
   if (showCursor) out.push(`<circle class="cursor" cx="${cursor[0] * CELL}" cy="${cursor[1] * CELL}" r="7"/>`);
   boardEl.innerHTML = out.join("");
+  legend(max);
 }
 
 function drawPanel() {
@@ -261,11 +288,14 @@ function drawScope() {
   const symbol = current ? "A" : "V";
   $("graph").innerHTML =
     `<line class="axis" x1="0" x2="640" y1="${y(0)}" y2="${y(0)}"/>` +
+    [20, 75, 130].map((h) => `<line class="tick" x1="0" x2="640" y1="${h}" y2="${h}"/>`).join("") +
     [1, 2, 3].map((n) => `<line class="tick" x1="${n * 160}" x2="${n * 160}" y1="10" y2="140"/>`).join("") +
     (source && source.id !== chosen.id
       ? `<polyline class="reference" points="${samples.map((s, i) => `${((i + 1) / samples.length) * 640},${y(current ? 0 : s.parts[source.id].v).toFixed(2)}`).join(" ")}"/>`
       : "") +
     `<polyline class="trace" points="${points}"/><line id="needle" class="needle" y1="10" y2="140" x1="-9" x2="-9"/>`;
+  $("scale-y").replaceChildren(...[high, (high + low) / 2, low].map((v) => Object.assign(document.createElement("span"), { textContent: formatValue(v, symbol) })));
+  $("scale-x").replaceChildren(...[0, 0.25, 0.5, 0.75, 1].map((s) => Object.assign(document.createElement("span"), { textContent: formatValue(s * duration, "s") })));
   const summary = `${quantity} em ${chosen.id}: final ${formatValue(values[values.length - 1], symbol)}, pico ${formatValue(Math.abs(high) > Math.abs(low) ? high : low, symbol)}`;
   $("probe").textContent = summary[0].toUpperCase() + summary.slice(1);
   $("graph").onpointermove = (event: PointerEvent) => {
@@ -558,9 +588,10 @@ $("export").onclick = () => {
       (el as SVGElement).style.setProperty(prop, style.getPropertyValue(prop));
     }
   });
-  copy.querySelectorAll(".flow, .cursor, .ghost, .anchor").forEach((el) => el.remove());
+  copy.querySelectorAll(".flow, .cursor, .ghost, .anchor, .halo").forEach((el) => el.remove());
   copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
   download("circuito.svg", "image/svg+xml", copy.outerHTML);
 };
 
 setTool("select");
+matchMedia("(max-width: 900px)").addEventListener("change", update);
